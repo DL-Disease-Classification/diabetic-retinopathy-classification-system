@@ -59,6 +59,18 @@ Threshold by the D-014 rule (at most 0.1% false matches in both different-eye se
 - The one false match is patient 46: two eyes that look almost like mirror images. The camera's notch is in the same corner in both, so it isn't a digital copy.
 - The lowest copy scores come from a few very poor photos (e.g. very dark, almost no visible vessels) and from brightened copies whose colours are clipped.
 
+## Outcome on our dataset
+
+**On our dataset, the matcher failed the test fixed in advance** (D-014, [`03_near_duplicates.ipynb`](../03_near_duplicates.ipynb), run of 2026-11-24).
+- At the threshold the rule gave (0.715), it found 98.84% of copies and 98.42% of re-saved photos; at least 99% was required.
+- The picture check showed false matches above the threshold, mostly between DDR photos.
+
+Why the DeepDRiD test above didn't show this:
+- DeepDRiD has no photos like DDR's (dark, low-contrast JPEGs from the same cameras), and none of our test sets compared DDR photos with each other.
+- Our test copies were brightened by ×1.6 only, while the dataset's `FA` copies go up to about ×2.5 (notebook 01, Step 9). On our data, brightened copies were found 95.03% of the time.
+
+Since D-016, the matcher only proposes pairs scoring 0.90 or more, and each one is checked by eye ([`04_confirmed_near_duplicates.ipynb`](../04_confirmed_near_duplicates.ipynb)).
+
 ## What it can't do
 
 - **It finds the same *photo*, not every photo of the same eye.** Of the 792 pairs of two photos of one eye:

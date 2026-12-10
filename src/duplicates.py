@@ -287,6 +287,29 @@ def _ncc_shifted(a, ma, b, mb, max_shift=MAX_SHIFT):
     return best
 
 
+def _best(fa, fb, top=2):
+    """Best ``(score, channel, transform)`` of two photos; see ``pair_score``."""
+    va, ma, ca = fa
+    vb, mb, cb = fb
+    ma = np.asarray(ma, np.float32)
+    mb = np.asarray(mb, np.float32)
+    if ma.sum() == 0 or mb.sum() == 0:
+        return float("nan"), -1, -1
+    combos = [(c, t) for t in range(len(DIHEDRAL)) for c in range(len(va))]
+    if top is not None:
+        quick = [float(ca[c] @ _dihedral_rows(cb[c])[t]) for c, t in combos]
+        combos = [combos[i] for i in np.argsort(quick)[::-1][:top]]
+    best = (-1.0, -1, -1)
+    for c, t in combos:
+        T = DIHEDRAL[t]
+        s = _ncc_shifted(np.asarray(va[c], np.float32), ma,
+                         np.ascontiguousarray(T(np.asarray(vb[c], np.float32))),
+                         np.ascontiguousarray(T(mb)))
+        if s > best[0]:
+            best = (s, c, t)
+    return best
+
+
 def pair_score(fa, fb, top=2):
     """Similarity of two photos: the best correlation of their vessel maps over the channels,
     the 8 flips / turns and small shifts. About 1 = the same photo. NaN if either photo has no
@@ -295,23 +318,13 @@ def pair_score(fa, fb, top=2):
     For speed, the 16 combinations of channel and flip / turn are first ranked with the small
     maps, and only the ``top`` best are lined up in full (``top=None``: all 16).
     """
-    va, ma, ca = fa
-    vb, mb, cb = fb
-    ma = np.asarray(ma, np.float32)
-    mb = np.asarray(mb, np.float32)
-    if ma.sum() == 0 or mb.sum() == 0:
-        return float("nan")
-    combos = [(c, t) for t in range(len(DIHEDRAL)) for c in range(len(va))]
-    if top is not None:
-        quick = [float(ca[c] @ _dihedral_rows(cb[c])[t]) for c, t in combos]
-        combos = [combos[i] for i in np.argsort(quick)[::-1][:top]]
-    best = -1.0
-    for c, t in combos:
-        T = DIHEDRAL[t]
-        best = max(best, _ncc_shifted(np.asarray(va[c], np.float32), ma,
-                                      np.ascontiguousarray(T(np.asarray(vb[c], np.float32))),
-                                      np.ascontiguousarray(T(mb))))
-    return best
+    return _best(fa, fb, top)[0]
+
+
+def best_transform(fa, fb, top=2):
+    """Index into ``DIHEDRAL`` of the flip / turn that, applied to photo b, best lines it up with
+    photo a (-1 if either has no usable field of view). Used to show b turned like a."""
+    return _best(fa, fb, top)[2]
 
 
 def score_pairs(A, B, pairs, workers=8, progress=None):
@@ -397,3 +410,90 @@ def groups(pairs, ids):
         if a != b:
             parent[max(a, b)] = min(a, b)
     return {x: find(x) for x in parent}
+
+
+# --------------------------------------------------------------------------- exact duplicates and the policy
+
+def _md5(path):
+    import hashlib
+    with open(path, "rb") as f:
+        return hashlib.md5(f.read()).hexdigest()
+
+
+def _pixel_std(path):
+    """Pixel standard deviation as in notebook 02, step 2 (every 4th pixel, RGB)."""
+    return float(np.asarray(Image.open(path).convert("RGB"))[::4, ::4].std())
+
+
+def pixel_stds(paths, workers=8, progress=None):
+    """Pixel standard deviation of many files (fully decoded), as in notebook 02, step 2."""
+    with ThreadPoolExecutor(workers) as ex:
+        it = ex.map(_pixel_std, list(paths))
+        return np.array(list(progress(it, total=len(paths), desc="Pixel std") if progress else it))
+
+
+def exact_duplicate_pairs(df, blank_std=5.0, workers=8, progress=None):
+    """Photo IDs whose files are byte-identical, as in notebook 02 (steps 2 and 5).
+
+    Files that are blank or nearly black (pixel standard deviation below ``blank_std``) are left
+    out, as notebook 02 excluded them: identical black images under different names are not the
+    same photo. Returns ``(pairs, md5, blank)``: a set of ``(base_id_a, base_id_b)``, one pair per
+    neighbouring ID in each group; the MD5 of every file (aligned with ``df``); and the blank files
+    that were left out among those sharing an MD5 with another photo.
+    """
+    import pandas as pd
+    paths = list(df["path"])
+    with ThreadPoolExecutor(workers) as ex:
+        it = ex.map(_md5, paths)
+        md5 = list(progress(it, total=len(paths), desc="MD5") if progress else it)
+    d = df.assign(md5=md5)
+    shared = d[d.groupby("md5")["base_id"].transform("nunique") > 1]
+    with ThreadPoolExecutor(workers) as ex:
+        std = list(ex.map(_pixel_std, shared["path"]))
+    shared = shared.assign(pixel_std=std)
+    blank = shared[shared.pixel_std < blank_std]
+    kept = shared[shared.pixel_std >= blank_std]
+    kept = kept[kept.groupby("md5")["base_id"].transform("nunique") > 1]
+    pairs = set()
+    for _, g in kept.groupby("md5"):
+        ids = sorted(set(g.base_id))
+        pairs |= {(a, b) for a, b in zip(ids, ids[1:])}
+    return pairs, pd.Series(md5, index=df.index, name="md5"), blank
+
+
+def apply_duplicate_policy(clean, group_of, df):
+    """Apply the duplicate policy (``notes/decision_log.md``, D-012) to the clean selection.
+
+    ``clean``: one row per photo (``select_clean_photos``). ``group_of``: base_id -> duplicate
+    group (``groups``). ``df``: every file (``build_index``), for each photo's grades and source.
+    For every group that has photos in ``clean``:
+    1. any grade conflict among its photos' files -> all its photos in ``clean`` are dropped;
+    2. otherwise, if it holds a Messidor photo -> all its photos in ``clean`` are dropped
+       (Messidor is the external test set);
+    3. otherwise, one photo is kept: the original, then family A, then family B, then by ID.
+    Returns ``(kept, removed)``; ``removed`` has a ``why`` column.
+    """
+    import pandas as pd
+    info = df.groupby("base_id").agg(grades=("label", lambda s: frozenset(s)), source=("source", "first"))
+    members = {}
+    for b, g in group_of.items():
+        members.setdefault(g, []).append(b)
+    gi = {}
+    for g, ids in members.items():
+        grades = frozenset().union(*(info.at[b, "grades"] for b in ids if b in info.index))
+        messidor = any(str(info.at[b, "source"]).startswith("Messidor") for b in ids if b in info.index)
+        gi[g] = (len(grades) > 1, messidor)
+    c = clean.copy()
+    c["dup_group"] = c["base_id"].map(group_of)
+    in_g = c["dup_group"].notna()
+    conflict = in_g & c["dup_group"].map(lambda g: gi.get(g, (False, False))[0])
+    messidor = in_g & ~conflict & c["dup_group"].map(lambda g: gi.get(g, (False, False))[1])
+    rest = c[in_g & ~conflict & ~messidor].copy()
+    rest["_rank"] = rest["family"].map({"original": 0, "A_geometry": 1, "B_hue": 2}).fillna(3)
+    rest = rest.sort_values(["dup_group", "_rank", "base_id"])
+    extra = rest[rest.duplicated("dup_group")].drop(columns="_rank")
+    removed = pd.concat([c[conflict].assign(why="conflicting grades: all dropped"),
+                         c[messidor].assign(why="same photo as a Messidor photo: dropped"),
+                         extra.assign(why="same grade: one kept, the others dropped")])
+    kept = c[~c["base_id"].isin(removed["base_id"])]
+    return kept.reset_index(drop=True), removed.reset_index(drop=True)

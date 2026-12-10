@@ -21,9 +21,34 @@ Write down what we decided, *why*, and what we rejected, so we (and the examiner
 
 ---
 
+## D-016: Near duplicates: keep only pairs confirmed by eye
+- **Date:** 2026-12-10
+- **Status:** ✅ Accepted
+- **Decided by:** Malak (data audit, issue #5)
+- **Context:**
+  - **The matcher failed D-014 on our data** (`03_near_duplicates.ipynb`, run of 2026-11-24).
+    - At the threshold the rule gave (0.715), it found 98.84% of the copies and 98.42% of the re-saved photos; at least 99% was required.
+    - Weakest: brightened copies (family D, `FA`) 95.03%, re-saved DDR photos 96.93%.
+  - **The picture check showed false matches above the threshold,** mostly DDR–DDR pairs. Neither different-eye set covered DDR–DDR pairs. One chained group joined 165 photos from four sources.
+  - **Improving the matcher would be slow.** Re-calibrating it with a DDR–DDR test set was estimated at one to two weeks (an estimate, with no guarantee of passing), delaying the split and the first model.
+- **Decision:**
+  1. **Candidates:** the matcher only *proposes* pairs. Every pair scoring **0.90 or more** that is not already an identical file is **checked by eye** (`04_confirmed_near_duplicates.ipynb`, Step 4).
+  2. **Unsure** counts as the same photo (the safe side against leakage).
+  3. If **more than 400 pairs** need checking, we stop and decide again.
+  4. **The decisions are saved in the repo** as `2_data_exploration/confirmed_near_duplicates.csv`. This is an exception to "CSVs are regenerated": a check by eye can't be redone by code.
+  5. **Policy:** exact duplicates (D-012) plus confirmed near duplicates go through the D-012 policy.
+- **Why 0.90:** in notebook 03's picture check, false matches appeared up to about 0.92, and a likely real copy at 0.921. The cut was chosen from the pairs shown there, so it is a judgement, not a measured rate. Every pair above it is checked anyway.
+- **Consequences:**
+  - We don't claim to find *all* near copies. Some below 0.90 can remain, so the internal test may be slightly optimistic. The external test on Messidor-2 (D-005) is independent of them.
+  - This is a change of method after a failed pre-set test, and is recorded here as such.
+- **Alternatives considered:**
+  - Improve the matcher and repeat D-014 with a DDR–DDR set. The strongest option, but slow and uncertain.
+  - Exact duplicates only. No extra time, but it leaves the clear near copies seen in notebook 03.
+- **Evidence:** `03_near_duplicates.ipynb` (Steps 4, 6, 7), `04_confirmed_near_duplicates.ipynb`.
+
 ## D-015: The near-duplicate matcher: method, development data and scope
 - **Date:** 2026-11-24
-- **Status:** ✅ Accepted (method and scope). Whether it passes on our data is decided by D-014's rule in notebook 03.
+- **Status:** ✅ Accepted (method and scope). Whether it passes on our data is decided by D-014's rule in notebook 03. **It did not pass** (2026-11-24); since D-016 the matcher only proposes pairs for a check by eye.
 - **Decided by:** Malak (data audit, issue #5)
 - **Context:**
   - Exact copies are found by fingerprints (D-012).
@@ -52,7 +77,7 @@ Write down what we decided, *why*, and what we rejected, so we (and the examiner
 
 ## D-014: How the near-duplicate threshold is chosen
 - **Date:** 2026-11-21
-- **Status:** ✅ Accepted (fixed before the matcher is run on the real data)
+- **Status:** ✅ Accepted (fixed before the matcher was run on the real data). **Outcome:** the matcher failed this test (`03_near_duplicates.ipynb`, 2026-11-24); see D-016.
 - **Decided by:** Malak (data audit, issue #5)
 - **Context:**
   - Byte-identical copies are found exactly (D-012).
