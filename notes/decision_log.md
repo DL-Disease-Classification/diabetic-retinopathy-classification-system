@@ -21,6 +21,32 @@ Write down what we decided, *why*, and what we rejected, so we (and the examiner
 
 ---
 
+## D-018: Prepared images: cropped, square, 512 px, kept as a private Kaggle dataset
+- **Date:** 2026-12-11
+- **Status:** ✅ Accepted (fixed before the preparation was run)
+- **Decided by:** Malak (image preparation)
+- **Context:**
+  - The training setup test (`4_modeling/00_training_setup_test.ipynb`) found loading to be the bottleneck: 2 CPU workers load 39 photos/s at 384 px, while the GPU trains 159 photos/s. One epoch took about 7 minutes.
+  - Decoding the full-size photos is the slow part, so preparing them once removes most of that work.
+  - Colab is not connected to Google Drive (D-002), so the prepared photos need another home between sessions.
+- **Decision:**
+  1. **Crop** each photo to its retina (the bounding box of the field of view, `src/duplicates.py`).
+  2. **Make it square without squashing:** pad the shorter side with black, centred.
+  3. **Resize to 512 × 512 px**, the largest input allowed by D-013. Smaller inputs are made from these during training.
+  4. **Save as JPEG, quality 95**, named `<base_id>.jpg`, with a `manifest.csv`.
+  5. **Keep them as a private Kaggle dataset**, which every training session downloads.
+  6. **The model service prepares new photos with the same code** (`src/preprocess.py`), so the model always sees photos prepared the same way.
+- **Why private:** the EyePACS and APTOS competition rules do not allow redistribution (APTOS: non-commercial research and educational use only). The dataset is storage for this project's training, never published.
+- **Alternatives considered:**
+  - Prepare the photos at the start of every session: no upload, but the preparation time is spent in every session.
+  - Squash each photo to a square: distorts the round retina.
+  - Prepare at 384 px only: 512 px is allowed by D-013 and fits in the GPU's memory (7.1 GB at peak in the setup test).
+- **Consequences:**
+  - Epochs should become much faster (estimated at 1.5 minutes at 384 px and 2.6 minutes at 512 px; to be measured in the first training run).
+  - DDR photos, 512 × 512 before cropping, are enlarged slightly after cropping. This adds no detail.
+  - A change to the preparation means a new version of the Kaggle dataset.
+- **Evidence:** `3_data_preparation/02_prepare_images.ipynb`, `4_modeling/00_training_setup_test.ipynb`.
+
 ## D-017: The split: by patient, 70 / 15 / 15, balanced by grade and source
 - **Date:** 2026-12-11
 - **Status:** ✅ Accepted (fixed before the split was run)

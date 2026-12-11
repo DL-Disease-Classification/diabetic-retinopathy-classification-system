@@ -48,5 +48,6 @@ kept, removed = dup.apply_duplicate_policy(clean, group_of, df)
 | Notebook | What it does | Main outputs |
 |---|---|---|
 | [`01_make_split.ipynb`](01_make_split.ipynb) | The split, following the rules above (D-017), with every rule checked | [`split_v1.csv`](split_v1.csv): one row per photo with its side; its MD5 is printed in the notebook |
+| [`02_prepare_images.ipynb`](02_prepare_images.ipynb) | Every photo of `split_v1.csv` cropped to its retina, made square without squashing and resized to 512 px (D-018) | The prepared photos and `manifest.csv`, kept as a private Kaggle dataset (not in this repo) |
 
 Small `.csv` outputs are committed. Images are not.
