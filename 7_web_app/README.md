@@ -2,6 +2,10 @@
 
 **Goal:** let doctors and patients upload a fundus photo and get a grade plus an explanation heatmap.
 
+## Model API contract
+
+[`api_contract.md`](api_contract.md) fixes what the apps send to the model service (`POST /predict` with one photo) and what comes back: the grade, the confidence for each grade, whether to refer, and the explanation heatmap. The apps are built against a mock service that follows it, before the real model is ready. Changes are agreed by the whole team and raise its version.
+
 ## Layout (planned)
 ```
 backend/   model API (loads weights from Hugging Face Hub / GitHub Release)
