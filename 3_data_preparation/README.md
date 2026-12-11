@@ -37,7 +37,7 @@ kept, removed = dup.apply_duplicate_policy(clean, group_of, df)
 
 1. **Split by `patient`, never by file.** Both eyes of an EyePACS patient go to the same split.
 2. **`train_only` rows go to train**: every kept copy (family A **or** B), plus the other eye of their patient. Split the *full* selection once, so validation and test stay identical whether or not family B copies are used (D-009).
-3. Split the remaining photos **70 / 15 / 15**, balanced by **grade and source** (D-017). That gives roughly 160 Severe photos each in validation and test.
+3. Split the remaining photos **70 / 15 / 15**, balanced by **grade and source** (D-017). That gives roughly 160 Severe photos each in validation and test. This keeps the same mix of grades on every side; it does not make the grades equal in size. The grades stay **imbalanced**, as they are in reality: No DR 47.8%, Moderate 26.1%, Proliferative 10.7%, Mild 9.9%, Severe 5.5% of the base dataset. Validation and test keep this real mix so their scores mean something; the imbalance is handled during training (class weights or balanced sampling) and by the metrics (D-006).
 4. **Validation and test contain originals only** (`is_copy == False`).
 5. Fixed random seed: **42** (D-017).
 6. Save `split_v1.csv` with `base_id`, `patient`, `source`, `label`, `aug`, `family`, `is_copy`, `train_only`, `split` and the file path **relative to `split_dataset/`** (e.g. `train/3/xxx.jpg`), since absolute paths change between runtimes.

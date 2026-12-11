@@ -40,7 +40,9 @@ Write down what we decided, *why*, and what we rejected, so we (and the examiner
 - **Alternatives considered:**
   - 80 / 10 / 10: about 2,000 more training photos (an estimate), but a noisier Severe score.
   - Balancing by grade only: a source could be over- or under-represented in validation or test by chance.
-- **Consequences:** the image-quality step planned for data preparation (EyeQ labels) may later remove photos from any side. That does not create leakage, so the split is not redone.
+- **Consequences:**
+  - Balancing by grade gives every side **the same mix** of grades; it does not make the grades equal in size. The grades stay **imbalanced**, as they are in reality: No DR 47.8%, Moderate 26.1%, Proliferative 10.7%, Mild 9.9%, Severe 5.5% of the base dataset. Validation and test keep this real mix so their scores mean something; the imbalance is handled during training (class weights or balanced sampling) and by the metrics (D-006).
+  - The image-quality step planned for data preparation (EyeQ labels) may later remove photos from any side. That does not create leakage, so the split is not redone.
 - **Evidence:** `3_data_preparation/01_make_split.ipynb`.
 
 ## D-016: Near duplicates: keep only pairs confirmed by eye
