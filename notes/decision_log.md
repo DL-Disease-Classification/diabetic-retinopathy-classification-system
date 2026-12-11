@@ -21,6 +21,28 @@ Write down what we decided, *why*, and what we rejected, so we (and the examiner
 
 ---
 
+## D-017: The split: by patient, 70 / 15 / 15, balanced by grade and source
+- **Date:** 2026-12-11
+- **Status:** ✅ Accepted (fixed before the split was run)
+- **Decided by:** Malak (split, issue #4)
+- **Context:**
+  - The split provided with the dataset leaks (D-003), so we make our own (D-004).
+  - The data audit (issue #5) produced the selection to split: 19,941 base photos and 3,602 family B copies (D-016).
+  - Severe is the smallest grade, with 1,093 base photos.
+- **Decision:**
+  1. **Groups:** photos are grouped by patient (an EyePACS patient's photos together; any other photo alone), and a group never spans two sides.
+  2. **Training-only:** every kept copy, and every photo of the same EyePACS patient, goes to train. Validation and test contain untouched originals only.
+  3. **Proportions:** all other photos are split **70 / 15 / 15**, balanced by **grade and source**: every source-and-grade combination is divided in the same proportions.
+  4. **Seed 42**, and one split of the full selection, so validation and test are the same with or without family B (D-009).
+  5. The result is committed as `3_data_preparation/split_v1.csv`.
+- **Why 70 / 15 / 15:** it leaves roughly 160 Severe photos in each of validation and test, against roughly 110 with 80 / 10 / 10 (estimates from the 1,093 Severe photos; the notebook gives the exact counts). Per-grade scores on so few photos are noisy, so the larger test set is worth the smaller training set. The external test on Messidor-2 (D-005) adds a second, independent test.
+- **Why grade and source:** results will be reported per source, and the APTOS image-size risk (D-013) has to be checked on a test set where each source is fairly represented.
+- **Alternatives considered:**
+  - 80 / 10 / 10: about 2,000 more training photos (an estimate), but a noisier Severe score.
+  - Balancing by grade only: a source could be over- or under-represented in validation or test by chance.
+- **Consequences:** the image-quality step planned for data preparation (EyeQ labels) may later remove photos from any side. That does not create leakage, so the split is not redone.
+- **Evidence:** `3_data_preparation/01_make_split.ipynb`.
+
 ## D-016: Near duplicates: keep only pairs confirmed by eye
 - **Date:** 2026-12-10
 - **Status:** ✅ Accepted. **Outcome** (`04_confirmed_near_duplicates.ipynb`, 2026-12-10): 39 pairs scored 0.90 or more; checked by eye, all 39 show the same eye (35 the same photo, 4 unsure). With the exact duplicates: 164 groups, 338 photo IDs. The policy removes 210 photos, leaving 19,941 base and 3,602 family B photos.
