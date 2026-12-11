@@ -26,8 +26,8 @@ The model also **explains its prediction**: it highlights the regions of the ima
 |---|---|---|
 | Domain study | `0_domain_study/` | 🟡 |
 | Dataset selection | `1_datasets/` | 🟡 |
-| Data exploration & audit | `2_data_exploration/` | 🟡 |
-| Data preparation | `3_data_preparation/` | ⬜ |
+| Data exploration & audit | `2_data_exploration/` | ✅ |
+| Data preparation | `3_data_preparation/` | 🟡 |
 | Modeling | `4_modeling/` | ⬜ |
 | Evaluation | `5_evaluation/` | ⬜ |
 | Explainability | `6_explainability/` | ⬜ |
