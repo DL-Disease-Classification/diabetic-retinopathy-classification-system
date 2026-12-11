@@ -39,7 +39,8 @@ The model also **explains its prediction**: it highlights the regions of the ima
 ## Key findings so far
 
 - The Kaggle dataset we started from has **heavy train/test leakage**. Augmented copies of the same photo appear in train, validation and test: 46.5% of test files are versions of a training photo, rising to 95% for the Severe grade.
-- Behind its 45,327 files are only **24,916 distinct photos** (Severe: 1,267). After cleaning, the base dataset has **20,150** photos, one trustworthy file each. Every label was verified against the original datasets' official label files (100% agreement).
+- Behind its 45,327 files are only **24,916 distinct photos** (Severe: 1,267). After cleaning (one trustworthy file per photo, blank files and duplicate photos removed), the base dataset has **19,941** photos. Every label was verified against the original datasets' official label files (100% agreement).
+- **Some photos are stored several times under different names**, sometimes with different grades. Exact copies and near copies confirmed by eye were grouped: groups with conflicting grades were dropped, and one photo was kept from each of the others.
 - We will therefore **rebuild the split ourselves**. We also plan to evaluate on an **independent external dataset** (Messidor-2, pending supervisor approval). See [`1_datasets/README.md`](1_datasets/README.md) and [`notes/decision_log.md`](notes/decision_log.md).
 
 ## Results

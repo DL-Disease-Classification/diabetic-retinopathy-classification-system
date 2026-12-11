@@ -23,7 +23,7 @@ Write down what we decided, *why*, and what we rejected, so we (and the examiner
 
 ## D-016: Near duplicates: keep only pairs confirmed by eye
 - **Date:** 2026-12-10
-- **Status:** ✅ Accepted
+- **Status:** ✅ Accepted. **Outcome** (`04_confirmed_near_duplicates.ipynb`, 2026-12-10): 39 pairs scored 0.90 or more; checked by eye, all 39 show the same eye (35 the same photo, 4 unsure). With the exact duplicates: 164 groups, 338 photo IDs. The policy removes 210 photos, leaving 19,941 base and 3,602 family B photos.
 - **Decided by:** Malak (data audit, issue #5)
 - **Context:**
   - **The matcher failed D-014 on our data** (`03_near_duplicates.ipynb`, run of 2026-11-24).
@@ -64,7 +64,7 @@ Write down what we decided, *why*, and what we rejected, so we (and the examiner
      - the threshold is the lowest score at which both different-eye sets have at most 0.1% false matches;
      - a same-photo pair counts as found only if the quick search (10 candidates) finds it **and** its score reaches the threshold.
   4. **Scope:** the matcher finds the same **photo**, not every photo of the same eye.
-     - EyePACS: both eyes of a patient are kept together in the split through the patient number (issue #4).
+     - EyePACS: both eyes of a patient are kept together in the split through the patient number (issue #4). Note: notebook 04 found all 14 confirmed EyePACS near copies filed under two different patient numbers, so the patient number alone does not catch copies of one eye (see D-016's outcome).
      - APTOS and DDR have **no patient IDs**, so two different photos of the same eye there can't be detected. This is stated as a limitation.
 - **Alternatives considered:**
   - Perceptual hashes. Rejected: they mostly encode the shared bright-disc-on-black shape.

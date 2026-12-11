@@ -11,7 +11,7 @@ This folder documents the data we use: where it comes from, how to get it, and i
 |---|---|
 | **Source** | Kaggle: [`sehastrajits/fundus-aptosddridirdeyepacsmessidor`](https://www.kaggle.com/datasets/sehastrajits/fundus-aptosddridirdeyepacsmessidor) |
 | **What it is** | A re-packaging of five public DR datasets into one folder structure |
-| **Size** | 45,327 image files (jpg/png). Many filenames contain `-600`, which suggests resizing to ~600 px. **To verify in the image audit**, since the APTOS `.png` files are likely full size |
+| **Size** | 45,327 image files (jpg/png). Image sizes vary by source: EyePACS files are 600×600, DDR mostly 512×512, APTOS originals 358–2,848 px. 99.8% of base photos have a shorter side of at least 512 px, so the model input is at most 512 px (D-013, measured in `2_data_exploration/02_image_audit.ipynb`) |
 | **Labels** | 5 grades (0–4), given by the folder name |
 | **Licence** | TODO: check the Kaggle page. The original datasets' licences also apply (section 4) |
 | **How we use it** | Training and validation **only**, after cleaning and re-splitting (see `3_data_preparation/`) |
@@ -130,7 +130,17 @@ Built with [`../src/selection.py`](../src/selection.py):
 
 Dropped because no acceptable version exists: Mild 396, Proliferative 25, Severe 2, Moderate 1.
 
-⏳ **Still to check before the split:** duplicate photos under *different* names (pixel-level check, `2_data_exploration/02_image_audit.ipynb`).
+**After the image audit** (`2_data_exploration/`, notebooks 02–04), the table above changes as follows:
+- 15 blank or nearly black files are excluded;
+- photos stored under several names are grouped: 135 exact copies, plus 39 near copies confirmed by eye (D-016);
+- the duplicate policy (D-012) drops groups whose copies carry different grades, and keeps one photo from every other group (210 photos removed).
+
+| | No DR | Mild | Moderate | Severe | Proliferative | Total |
+|---|---|---|---|---|---|---|
+| **Base dataset, final** | **9,535** | **1,974** | **5,209** | **1,093** | **2,130** | **19,941** |
+| Family B copies, final | 0 | 1,177 | 2,127 | 0 | 298 | 3,602 |
+
+Source: `2_data_exploration/04_confirmed_near_duplicates.ipynb`, Step 6. This is the selection the split starts from.
 
 ---
 
