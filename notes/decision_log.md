@@ -21,6 +21,69 @@ Write down what we decided, *why*, and what we rejected, so we (and the examiner
 
 ---
 
+## D-020: APTOS camera layout: handled in training and checked by source and Grad-CAM
+- **Date:** 2026-12-12
+- **Status:** ✅ Accepted
+- **Decided by:** Malak (image preparation, issue #11)
+- **Context:**
+  - The second run of `3_data_preparation/02_prepare_images.ipynb` (revised crop) centres every retina: 1.0% of photos are more than 26 px off-centre (limit 2%).
+  - **The pre-set grade check failed:** among APTOS photos, 0.17% of No DR photos are off-centre against 5.62% of Mild and 7.95% of Proliferative photos (largest difference 7.79 points; limit 2). EyePACS and DDR are even across grades.
+  - The pictures show the cause: the diseased APTOS photos are cut off unevenly by their camera (more at the bottom), unlike the No DR photos. Some APTOS photos also have a dark-grey background. This agrees with D-013 (different cameras or clinics); it is in the photos, and no crop can remove it.
+- **Decision:**
+  1. Keep the prepared photos (the dataset uploaded on 12 December 2026).
+  2. **Training:** every photo is loaded with `circle_mask` (everything outside 96% of the retina's circle blacked out), and every training photo gets **random black bands at the top and bottom**, so the shape of the bands cannot predict the grade.
+  3. **Check:** masked samples are looked at by eye, per source and grade, before the first real run; results are reported per source, and Grad-CAM shows whether the model looks at lesions or at the edges (D-013).
+- **Alternatives considered:**
+  - Black out the same top and bottom bands in every photo: removes real retina, and lesions, from EyePACS and DDR photos to hide one camera's framing.
+  - Mask with each photo's fitted oval during preparation (one more run): considered if the masked samples show background left inside the circle.
+- **Consequences:** other camera differences (colour, field shape) may remain; the per-source results and Grad-CAM are the test. The failed check stays recorded as failed.
+- **Evidence:** `3_data_preparation/02_prepare_images.ipynb` (Step 2 table, Step 3 pictures).
+
+## D-019: Image quality: EyeQ labels as a training experiment and an evaluation breakdown
+- **Date:** 2026-12-12
+- **Status:** ✅ Accepted (fixed before counting Reject photos in our data)
+- **Decided by:** Malak (image preparation, issue #11)
+- **Context:**
+  - Some photos are too blurry, dark or bright to show lesions, yet carry a grade.
+  - The EyeQ dataset (Fu et al., MICCAI 2019) grades 28,792 EyePACS images as Good, Usable or Reject. It covers **5,324 of our 16,070 EyePACS photos (33%)** and no APTOS or DDR photos.
+  - In EyeQ's own table, Reject is far more common among Proliferative photos (61% of its training part) than among No DR photos (17%). Dropping every Reject photo would therefore remove mostly severe cases.
+- **Decision:**
+  1. **Evaluation breakdown:** no photo is removed from validation or test. For the photos with an EyeQ label, results are also reported separately for Good, Usable and Reject.
+  2. **Training experiment:** the baseline is trained with and without the EyeQ Reject photos (training side only), and the two runs are compared on validation, one change at a time. The better one is kept.
+  3. **Later, for the app (Phase 8):** a quality model trained on the EyeQ labels, to tell users to retake unusable photos, and possibly to score every photo, including APTOS and DDR.
+- **Alternatives considered:**
+  - Drop every Reject photo everywhere: removes mostly Proliferative photos, and makes validation and test less like reality.
+  - Our own thresholds for brightness, contrast and sharpness: not validated against expert judgement.
+- **Consequences:** the quality filter reaches only the third of EyePACS that EyeQ covers; the limitation is stated with the results.
+- **Evidence:** [EyeQ labels](https://github.com/HzFu/EyeQ) (`Label_EyeQ_train.csv`, `Label_EyeQ_test.csv`: code 2 = Reject, 5,540 images).
+
+## D-018: Prepared images: cropped, square, 512 px, kept as a private Kaggle dataset
+- **Date:** 2026-12-11
+- **Status:** ✅ Accepted (fixed before the preparation was run). **Crop revised on 2026-12-12** after the first run (points 1–2 below).
+- **Decided by:** Malak (image preparation, issue #11)
+- **Context:**
+  - The training setup test (`4_modeling/00_training_setup_test.ipynb`) found loading to be the bottleneck: 2 CPU workers load 39 photos/s at 384 px, while the GPU trains 159 photos/s. One epoch took about 7 minutes.
+  - Decoding the full-size photos is the slow part, so preparing them once removes most of that work.
+  - Colab is not connected to Google Drive (D-002), so the prepared photos need another home between sessions.
+- **Decision:**
+  1. **Find the retina and fit its circle:** pixels that differ from the background by more than the background's own level in the corners, filled out to their outline; the circle (or oval) is fitted to the retina's edge where the photo's border does not cut it off.
+  2. **Crop a square centred on that circle, without squashing:** where the square goes past the photo (a retina cut off at the top and bottom), it is filled with black.
+  3. **Resize to 512 × 512 px**, the largest input allowed by D-013. Smaller inputs are made from these during training.
+  4. **Save as JPEG, quality 95**, named `<base_id>.jpg`, with a `manifest.csv`.
+  5. **Keep them as a private Kaggle dataset**, which every training session downloads.
+  6. **The model service prepares new photos with the same code** (`src/preprocess.py`), so the model always sees photos prepared the same way.
+- **Why private:** the EyePACS and APTOS competition rules do not allow redistribution (APTOS: non-commercial research and educational use only). The dataset is storage for this project's training, never published.
+- **Alternatives considered:**
+  - Prepare the photos at the start of every session: no upload, but the preparation time is spent in every session.
+  - Squash each photo to a square: distorts the round retina.
+  - Prepare at 384 px only: 512 px is allowed by D-013 and fits in the GPU's memory (7.1 GB at peak in the setup test).
+- **Consequences:**
+  - Epochs should become much faster (estimated at 1.5 minutes at 384 px and 2.6 minutes at 512 px; to be measured in the first training run).
+  - DDR photos, 512 × 512 before cropping, are enlarged slightly after cropping. This adds no detail.
+  - A change to the preparation means a new version of the Kaggle dataset.
+- **Why the crop was revised:** the first run cropped to the bounding box of the field of view. Its check by eye showed APTOS photos of grades Mild to Proliferative with the retina pushed to the top and a black band below, while the No DR examples were centred: a background slightly lighter than its corners was counted as retina. A layout that differs by grade could let the model recognise the grade from the layout instead of the lesions. The revised crop centres every retina, and the notebook measures the centring of every photo by source and grade.
+- **Evidence:** `3_data_preparation/02_prepare_images.ipynb`, `4_modeling/00_training_setup_test.ipynb`.
+
 ## D-017: The split: by patient, 70 / 15 / 15, balanced by grade and source
 - **Date:** 2026-12-11
 - **Status:** ✅ Accepted (fixed before the split was run)
