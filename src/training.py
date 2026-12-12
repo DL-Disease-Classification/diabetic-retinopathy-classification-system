@@ -30,7 +30,8 @@ from src.preprocess import outside_circle
 
 MEAN = np.array([0.485, 0.456, 0.406], np.float32)      # ImageNet colour statistics,
 STD = np.array([0.229, 0.224, 0.225], np.float32)       # expected by the pretrained networks
-BAND_MAX = 0.20      # each added black band covers up to this share of the photo's height (D-020)
+BAND_MAX = 0.20      # each added black band at the top or bottom covers up to this share of the photo (D-020)
+SIDE_BAND_MAX = 0.10 # each added black band at the left or right covers up to this share of the photo (D-020)
 REFERABLE = 2        # referable DR: Moderate or worse (D-006)
 EYEQ_NAMES = {0: "Good", 1: "Usable", 2: "Reject"}
 
@@ -58,7 +59,9 @@ def augment(a, rng, hue=0.0, light=0.1):
     """Random changes to one training photo (``uint8`` RGB array), in this order:
 
     1. **Black bands** at the top and the bottom, each of random height up to ``BAND_MAX`` of
-       the photo, so that a band cut off by a camera tells nothing about the grade (D-020).
+       the photo, and at the left and the right, each up to ``SIDE_BAND_MAX``, so that an edge
+       cut off by a camera, including the four straight sides of some photos, tells nothing
+       about the grade (D-020).
     2. **Rotation** by a random angle and a random **left-right flip**: a retina has no fixed
        orientation in these datasets, and the added bands end up at every angle, like the real ones.
     3. **Brightness and contrast**, each changed by up to ``light`` (10%), in a way that keeps
@@ -69,8 +72,11 @@ def augment(a, rng, hue=0.0, light=0.1):
     a = a.copy()
     n = a.shape[0]
     top, bottom = (int(rng.uniform(0, BAND_MAX) * n) for _ in range(2))
+    left, right = (int(rng.uniform(0, SIDE_BAND_MAX) * n) for _ in range(2))
     a[:top] = 0
     a[n - bottom:] = 0
+    a[:, :left] = 0
+    a[:, n - right:] = 0
     m = cv2.getRotationMatrix2D(((n - 1) / 2, (n - 1) / 2), rng.uniform(0, 360), 1.0)
     a = cv2.warpAffine(a, m, (n, n), flags=cv2.INTER_LINEAR, borderValue=(0, 0, 0))
     a = cv2.bitwise_and(a, a, mask=_inside(n))                 # the rotated edge, exactly black again
