@@ -21,23 +21,52 @@ Write down what we decided, *why*, and what we rejected, so we (and the examiner
 
 ---
 
-## D-020: APTOS camera layout: handled in training and checked by source and Grad-CAM
+## D-022: Trained models are kept as a private Kaggle model
 - **Date:** 2026-12-12
 - **Status:** ✅ Accepted
-- **Decided by:** Malak (image preparation, issue #11)
+- **Decided by:** Malak (baseline training, issue #14)
+- **Context:** every training run produces weights (about 16 MB for EfficientNet-B0) that later runs, the evaluation, Grad-CAM and the model service must load. Colab loses its files when the runtime ends, and Google Drive is not used (D-002). The models are trained on EyePACS, APTOS and DDR photos, whose terms allow research use only.
+- **Decision:** each run uploads its kept model, settings, learning curves and validation predictions as a new version of the **private** Kaggle model `malaakbattatt/dr-grading`, one variation per run (`exp-002`, `exp-003`, …). The notebook stops if the model is public, and checks after the upload that it is private.
+- **Alternatives considered:**
+  - Hugging Face Hub or a GitHub Release (the earlier plan): a release of a public repo is public, and a second account and token would be needed.
+  - Google Drive: ruled out by D-002.
+- **Consequences:** the same Kaggle token serves the photos and the models. The model service downloads its model with a token; sharing a model with the team means adding them as collaborators on Kaggle.
+- **Evidence / links:** `4_modeling/exp_002_b0_384.ipynb` (last step); `kagglehub.model_upload` creates new models as private.
+
+## D-021: How training runs are compared
+- **Date:** 2026-12-12
+- **Status:** ✅ Accepted (fixed before any training run on the final split)
+- **Decided by:** Malak (baseline training, issue #14)
+- **Context:** the baseline runs change one setting at a time (input size, imbalance handling, EyeQ Reject photos, family B copies; D-009, D-019). On 2,864 validation photos, two runs can differ in QWK by chance alone, so "higher" is not enough to keep a change.
+- **Decision:**
+  - Both runs predict the same validation photos. The difference in **QWK** is measured with a **paired bootstrap** (the photos resampled 2,000 times, the same photos for both runs), which gives its 95% interval.
+  - The change is **kept only if that interval lies above 0**. Otherwise the simpler or cheaper setting is kept (for example 384 px rather than 512 px, or no extra photos).
+  - Macro-F1 and the recall of every grade are reported with each comparison; a fall of more than 5 points in any grade's recall is flagged for the discussion.
+  - Each run keeps the epoch with the best validation QWK (D-006).
+- **Alternatives considered:**
+  - Keep whichever run scores higher: differences of a few thousandths would decide, by chance.
+  - Several seeds per setting: more reliable, but each run costs 25–45 minutes of GPU time.
+- **Consequences:** some changes may be reported as "no clear difference", an honest result for the report. The test set stays untouched until the final model is chosen.
+- **Evidence / links:** `src/training.py` (`paired_bootstrap`), `4_modeling/exp_003_b0_512.ipynb` (Step 5).
+
+## D-020: APTOS camera layout: handled in training and checked by source and Grad-CAM
+- **Date:** 2026-12-12
+- **Status:** ✅ Accepted. **Extended on 2026-12-12** after the training-input check: side bands (point 2 below).
+- **Decided by:** Malak (image preparation, issue #11; side bands: baseline training, issue #14)
 - **Context:**
   - The second run of `3_data_preparation/02_prepare_images.ipynb` (revised crop) centres every retina: 1.0% of photos are more than 26 px off-centre (limit 2%).
   - **The pre-set grade check failed:** among APTOS photos, 0.17% of No DR photos are off-centre against 5.62% of Mild and 7.95% of Proliferative photos (largest difference 7.79 points; limit 2). EyePACS and DDR are even across grades.
   - The pictures show the cause: the diseased APTOS photos are cut off unevenly by their camera (more at the bottom), unlike the No DR photos. Some APTOS photos also have a dark-grey background. This agrees with D-013 (different cameras or clinics); it is in the photos, and no crop can remove it.
 - **Decision:**
   1. Keep the prepared photos (the dataset uploaded on 12 December 2026).
-  2. **Training:** every photo is loaded with `circle_mask` (everything outside 96% of the retina's circle blacked out), and every training photo gets **random black bands at the top and bottom**, so the shape of the bands cannot predict the grade.
+  2. **Training:** every photo is loaded with `circle_mask` (everything outside 96% of the retina's circle blacked out), and every training photo gets **random black bands at the top and bottom (up to 20% each, `BAND_MAX`) and at the left and right (up to 10% each, `SIDE_BAND_MAX`)**, then a random rotation, so the shape of the bands cannot predict the grade.
   3. **Check:** masked samples are looked at by eye, per source and grade, before the first real run; results are reported per source, and Grad-CAM shows whether the model looks at lesions or at the edges (D-013).
 - **Alternatives considered:**
   - Black out the same top and bottom bands in every photo: removes real retina, and lesions, from EyePACS and DDR photos to hide one camera's framing.
   - Mask with each photo's fitted oval during preparation (one more run): considered if the masked samples show background left inside the circle.
+- **Why side bands were added:** `4_modeling/01_check_training_inputs.ipynb` measured the cuts on every photo. At the top and bottom, the 99th percentile in APTOS is at most 18.2% in every grade, so the 20% bands cover the real cuts. At the sides (Step 2b, added after the check by eye showed APTOS photos cut on all four sides), **the pre-set check failed**: such photos are 1.4% of APTOS No DR photos but 8.3% of Moderate (largest difference 6.87 points; limit 2). Bands at the top and bottom alone, even after rotation, never give a photo four straight sides, so this shape could still point to the grade. The side bands' limit of 10% covers the real side cuts (99th percentile at most 10.0% in every APTOS grade). Side bands of up to 20% were considered: they would hide about 16.7% of the retina on average, against 10.4% with 10% side bands and 8.3% with no side bands (estimated by simulating the band sizes on a circle). The bands never reach the centre of the retina (within about 64% of its radius), and validation, test and the model service see the whole photo.
 - **Consequences:** other camera differences (colour, field shape) may remain; the per-source results and Grad-CAM are the test. The failed check stays recorded as failed.
-- **Evidence:** `3_data_preparation/02_prepare_images.ipynb` (Step 2 table, Step 3 pictures).
+- **Evidence:** `3_data_preparation/02_prepare_images.ipynb` (Step 2 table, Step 3 pictures); `4_modeling/01_check_training_inputs.ipynb` (Steps 2, 2b and 3).
 
 ## D-019: Image quality: EyeQ labels as a training experiment and an evaluation breakdown
 - **Date:** 2026-12-12
