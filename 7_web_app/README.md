@@ -6,11 +6,12 @@
 
 [`api_contract.md`](api_contract.md) fixes what the apps send to the model service (`POST /predict` with one photo) and what comes back: the grade, the confidence for each grade, whether to refer, and the explanation heatmap. The apps are built against a mock service that follows it, before the real model is ready. Changes are agreed by the whole team and raise its version.
 
-## Layout (planned)
+## Layout
 ```
-backend/   model API (loads weights from Hugging Face Hub / GitHub Release)
+backend/   the model service: for now a mock that follows the contract (see backend/README.md)
 frontend/  user interface
 ```
+The real model service will replace the mock in `backend/`, behind the same endpoints. Its weights will be loaded from outside the repository.
 Model weights are **never** committed here.
 
 ## Planned features (to agree with the supervisor)
