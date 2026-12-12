@@ -21,6 +21,24 @@ Write down what we decided, *why*, and what we rejected, so we (and the examiner
 
 ---
 
+## D-020: APTOS camera layout: handled in training and checked by source and Grad-CAM
+- **Date:** 2026-12-12
+- **Status:** ✅ Accepted
+- **Decided by:** Malak (image preparation, issue #11)
+- **Context:**
+  - The second run of `3_data_preparation/02_prepare_images.ipynb` (revised crop) centres every retina: 1.0% of photos are more than 26 px off-centre (limit 2%).
+  - **The pre-set grade check failed:** among APTOS photos, 0.17% of No DR photos are off-centre against 5.62% of Mild and 7.95% of Proliferative photos (largest difference 7.79 points; limit 2). EyePACS and DDR are even across grades.
+  - The pictures show the cause: the diseased APTOS photos are cut off unevenly by their camera (more at the bottom), unlike the No DR photos. Some APTOS photos also have a dark-grey background. This agrees with D-013 (different cameras or clinics); it is in the photos, and no crop can remove it.
+- **Decision:**
+  1. Keep the prepared photos (the dataset uploaded on 12 December 2026).
+  2. **Training:** every photo is loaded with `circle_mask` (everything outside 96% of the retina's circle blacked out), and every training photo gets **random black bands at the top and bottom**, so the shape of the bands cannot predict the grade.
+  3. **Check:** masked samples are looked at by eye, per source and grade, before the first real run; results are reported per source, and Grad-CAM shows whether the model looks at lesions or at the edges (D-013).
+- **Alternatives considered:**
+  - Black out the same top and bottom bands in every photo: removes real retina, and lesions, from EyePACS and DDR photos to hide one camera's framing.
+  - Mask with each photo's fitted oval during preparation (one more run): considered if the masked samples show background left inside the circle.
+- **Consequences:** other camera differences (colour, field shape) may remain; the per-source results and Grad-CAM are the test. The failed check stays recorded as failed.
+- **Evidence:** `3_data_preparation/02_prepare_images.ipynb` (Step 2 table, Step 3 pictures).
+
 ## D-019: Image quality: EyeQ labels as a training experiment and an evaluation breakdown
 - **Date:** 2026-12-12
 - **Status:** ✅ Accepted (fixed before counting Reject photos in our data)

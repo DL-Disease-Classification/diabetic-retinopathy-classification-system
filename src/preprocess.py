@@ -16,6 +16,9 @@ Every photo is prepared the same way:
 
 If no retina can be found (no dark background, or no clear region), the whole photo is used,
 padded to a square.
+
+``circle_mask`` then blacks out everything outside the retina's circle when a prepared photo is
+loaded (D-020), so differences in background between cameras disappear.
 """
 import cv2
 import numpy as np
@@ -31,6 +34,7 @@ NOISE_MARGIN = 5        # ... and a retina pixel must differ by this much more t
 MAX_BG = 60             # a background brighter than this means there is no dark border to crop
 MIN_AREA = 0.10         # the retina covers at least this share of the photo
 MARGIN = 1.02           # the square is this much larger than the circle
+MASK = 0.96             # circle_mask keeps this share of the circle's radius (drops the soft edge)
 
 
 def retina_circle(img):
@@ -108,6 +112,21 @@ def prepare_file(path, size=SIZE):
     """Open and prepare the photo at ``path``."""
     with Image.open(path) as img:
         return prepare(img, size)
+
+
+def circle_mask(img):
+    """Black out everything outside the retina's circle in a prepared photo.
+
+    ``prepare`` centres the circle, with radius ``size / 2 / MARGIN``, so the same mask fits every
+    prepared photo. It keeps ``MASK`` of that radius: the fitted edge can lie a few pixels outside
+    the soft edge of the retina. Backgrounds that differ between cameras then look the same.
+    """
+    a = np.asarray(img.convert("RGB")).copy()
+    h, w = a.shape[:2]
+    r = min(h, w) / 2 / MARGIN * MASK
+    yy, xx = np.ogrid[:h, :w]
+    a[(yy - (h - 1) / 2) ** 2 + (xx - (w - 1) / 2) ** 2 > r * r] = 0
+    return Image.fromarray(a)
 
 
 def centre_offset(img, threshold=30):
