@@ -21,6 +21,24 @@ Write down what we decided, *why*, and what we rejected, so we (and the examiner
 
 ---
 
+## D-023: The final model is chosen by validation QWK; D-021 still tells which changes are real
+- **Date:** 2026-12-13
+- **Status:** ✅ Accepted (fixed before the ensemble, EXP-006 and later runs were looked at)
+- **Decided by:** Malak (baseline training, issue #14)
+- **Context:**
+  - After EXP-002 to EXP-005, no single change passed D-021: every validation QWK lies between 0.833 and 0.843, and every difference from EXP-002 has a 95% interval that includes 0.
+  - D-021 keeps the simpler or cheaper setting when a gain is not clearly real. That protects the report from claims that rest on chance, but the project's priority is the most accurate model.
+  - More runs are planned (ensembles, family B, a larger network, learning rate, weight averaging, test-time augmentation, predicting the grade as a number), up to 15–20 in total.
+- **Decision:**
+  1. **Ablations:** each experiment still changes one setting from the reference run, EXP-002, and is compared with it by D-021. The result is reported as it is: a clear gain, or no clear difference.
+  2. **Final model:** the candidate with the **highest validation QWK** among all runs, ensembles and runs that combine several changes. Its gain over EXP-002 is reported with its 95% interval, so the report states how sure the gain is.
+  3. **Test set:** used **once**, on the final model only (`5_evaluation/`), together with Messidor-2 (D-005). That score is the one reported as the model's performance.
+- **Alternatives considered:**
+  - Keep D-021 for the final choice too: the safest claims, but it may discard a better model whose gain is real but too small to prove on 2,864 photos.
+  - Choose by test score: would make the test score optimistic and leave no honest final measurement.
+- **Consequences:** choosing the best of many runs on validation makes the best validation QWK slightly optimistic; the single test evaluation gives the unbiased score. The more candidates are compared, the more this matters, so the number of runs is limited (15–20).
+- **Evidence / links:** D-021; `4_modeling/experiments.md`; `4_modeling/02_compare_runs.ipynb`.
+
 ## D-022: Trained models are kept as a private Kaggle model
 - **Date:** 2026-12-12
 - **Status:** ✅ Accepted
