@@ -1,7 +1,26 @@
 # 4 · Modeling
 
-**Goal:** train DR grading models on the clean split.
+**Goal:** train DR grading models on the clean split (`split_v1`, D-017), with the prepared photos (D-018).
 
-- Training notebooks: name them with the run ID, e.g. `exp_001_efficientnet_b0.ipynb`
-- [`experiments.md`](experiments.md): log **every** run here (validation scores only)
-- Weights go to Hugging Face Hub or a GitHub Release, never to this repo
+## Notebooks
+
+| Notebook | What it does | Runtime |
+|---|---|---|
+| [`00_training_setup_test.ipynb`](00_training_setup_test.ipynb) | Checks the training pipeline and measures loading and GPU speed. Not a result | T4 GPU |
+| [`01_check_training_inputs.ipynb`](01_check_training_inputs.ipynb) | Shows the photos exactly as training and validation see them, and checks that the added black bands cover the real camera cuts (D-020). Run before the first training run | CPU |
+| [`02_compare_runs.ipynb`](02_compare_runs.ipynb) | Compares the saved runs: confusion matrices side by side, the key mistakes for patients, combining the runs (ENS-01) and the mistakes by source. No training | CPU |
+| [`exp_002_b0_384.ipynb`](exp_002_b0_384.ipynb) | **EXP-002**, the baseline: EfficientNet-B0 at 384 px | T4 GPU |
+| [`exp_003_b0_512.ipynb`](exp_003_b0_512.ipynb) | **EXP-003**: the same at 512 px, compared with EXP-002 | T4 GPU |
+| [`exp_004_b0_384_weights.ipynb`](exp_004_b0_384_weights.ipynb) | **EXP-004**: square-root class weights | T4 GPU (Colab or Kaggle) |
+| [`exp_005_b0_384_no_reject.ipynb`](exp_005_b0_384_no_reject.ipynb) | **EXP-005**: training without the EyeQ Reject photos (D-019) | T4 GPU (Colab or Kaggle) |
+| [`exp_006_b0_384_family_b.ipynb`](exp_006_b0_384_family_b.ipynb) | **EXP-006**: with the family B copies and hue changes on every photo (D-009) | T4 GPU (Colab or Kaggle) |
+| [`exp_007_b0_384_lr1e-4.ipynb`](exp_007_b0_384_lr1e-4.ipynb) | **EXP-007**: learning rate 1 × 10⁻⁴ | T4 GPU (Colab or Kaggle) |
+
+The shared code is in [`src/training.py`](../src/training.py): every run uses the same loading, augmentation, training loop and scores, and differs only in its `RUN` settings.
+
+## Rules
+- **One notebook per run**, named with its run ID (`exp_002_…`). A new run copies the last notebook and changes **one** setting in `RUN`.
+- **Compare runs by D-021:** a change counts as a clear gain only if the 95% interval of its QWK gain on validation lies above 0.
+- **Choose the final model by D-023:** the highest validation QWK among all runs, combinations of runs and runs that combine several changes. The test set is used once, on that model.
+- [`experiments.md`](experiments.md): log **every** run (validation scores only). The test sets are used once, at the end (`5_evaluation/`).
+- **Weights never go to this repo.** Each run saves its model to the private Kaggle model `malaakbattatt/dr-grading` (D-022).
