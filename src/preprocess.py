@@ -20,6 +20,8 @@ padded to a square.
 ``circle_mask`` then blacks out everything outside the retina's circle when a prepared photo is
 loaded (D-020), so differences in background between cameras disappear.
 """
+import functools
+
 import cv2
 import numpy as np
 from PIL import Image
@@ -122,11 +124,19 @@ def circle_mask(img):
     the soft edge of the retina. Backgrounds that differ between cameras then look the same.
     """
     a = np.asarray(img.convert("RGB")).copy()
-    h, w = a.shape[:2]
+    a[outside_circle(*a.shape[:2])] = 0
+    return Image.fromarray(a)
+
+
+@functools.lru_cache(maxsize=8)
+def outside_circle(h, w):
+    """Boolean ``(h, w)`` array, ``True`` outside the circle that ``circle_mask`` keeps.
+    Computed once per image size, so masking many photos stays fast."""
     r = min(h, w) / 2 / MARGIN * MASK
     yy, xx = np.ogrid[:h, :w]
-    a[(yy - (h - 1) / 2) ** 2 + (xx - (w - 1) / 2) ** 2 > r * r] = 0
-    return Image.fromarray(a)
+    out = (yy - (h - 1) / 2) ** 2 + (xx - (w - 1) / 2) ** 2 > r * r
+    out.setflags(write=False)
+    return out
 
 
 def centre_offset(img, threshold=30):
