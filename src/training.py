@@ -36,6 +36,7 @@ STD = np.array([0.229, 0.224, 0.225], np.float32)       # expected by the pretra
 BAND_MAX = 0.20      # each added black band at the top or bottom covers up to this share of the photo (D-020)
 SIDE_BAND_MAX = 0.10 # each added black band at the left or right covers up to this share of the photo (D-020)
 REFERABLE = 2        # referable DR: Moderate or worse (D-006)
+LAST_EPOCH = {"skipped steps": 0, "32-bit batches": 0}   # overflow counts of the last train / predict call
 EYEQ_NAMES = {0: "Good", 1: "Usable", 2: "Reject"}
 
 
@@ -205,29 +206,44 @@ def train_one_epoch(model, loader, optimizer, scheduler, scaler, device, weight=
 
     The loss is cross-entropy for ``head="classes"`` (with optional grade ``weight``), and the
     mean squared distance to the true grade for ``head="number"``. With ``ema``, the moving
-    average of the weights is updated after every step."""
+    average of the weights is updated after every step.
+
+    A step whose loss is not a number (a 16-bit overflow in the forward pass) is skipped, and the
+    batch-norm statistics are restored to their values before it; ``LAST_EPOCH["skipped steps"]``
+    counts these steps. Steps with a finite loss are unchanged."""
     if head == "number" and weight is not None:
         raise ValueError("Grade weights are only used with head='classes'.")
     model.train()
     amp = device.type == "cuda"
-    total, n, t0 = 0.0, 0, time.time()
+    stats = [b for b in model.buffers() if b.is_floating_point()]   # batch-norm running statistics
+    saved = [b.clone() for b in stats]
+    total, n, skipped, t0 = 0.0, 0, 0, time.time()
     for x, y in loader:
         x, y = normalise(x.to(device, non_blocking=True)), y.to(device, non_blocking=True)
+        torch._foreach_copy_(saved, stats)
         with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=amp):
             out = model(x)
             loss = F.cross_entropy(out, y, weight=weight) if head == "classes" else None
         if head == "number":
             loss = F.mse_loss(out.float().squeeze(1), y.float())
-        optimizer.zero_grad(set_to_none=True)
-        scaler.scale(loss).backward()
-        scaler.step(optimizer)
-        scaler.update()
+        value = loss.item()
+        if not math.isfinite(value):
+            # A 16-bit overflow in this forward pass: skip the step and undo its update of the
+            # batch-norm statistics, which would otherwise carry the nan into every later prediction.
+            torch._foreach_copy_(stats, saved)
+            skipped += 1
+        else:
+            optimizer.zero_grad(set_to_none=True)
+            scaler.scale(loss).backward()
+            scaler.step(optimizer)
+            scaler.update()
+            total += value * len(y)
+            n += len(y)
         scheduler.step()
         if ema is not None:
             ema.update_parameters(model)
-        total += loss.item() * len(y)
-        n += len(y)
-    return total / n, n / (time.time() - t0)
+    LAST_EPOCH["skipped steps"] = skipped
+    return (total / n if n else float("nan")), (n + skipped * loader.batch_size) / (time.time() - t0)
 
 
 def scores_to_probs(scores, n_classes=5):
@@ -258,9 +274,12 @@ def predict(model, loader, device, head="classes", tta=False, raw=False):
 
     With ``tta=True``, the outputs for the 8 flipped and turned versions of each photo are
     averaged (test-time augmentation). For ``head="number"``, the numbers are turned into
-    probabilities with ``scores_to_probs``; with ``raw=True`` the numbers themselves are returned."""
+    probabilities with ``scores_to_probs``; with ``raw=True`` the numbers themselves are returned.
+    A batch whose 16-bit outputs overflow is predicted again in 32-bit; ``LAST_EPOCH["32-bit batches"]``
+    counts these batches."""
     model.eval()
     amp = device.type == "cuda"
+    LAST_EPOCH["32-bit batches"] = 0
     out = []
     for x, _ in loader:
         x = x.to(device, non_blocking=True)
@@ -268,6 +287,9 @@ def predict(model, loader, device, head="classes", tta=False, raw=False):
         for v in (_views(x) if tta else [x]):
             with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=amp):
                 o = model(normalise(v)).float()
+            if amp and not torch.isfinite(o).all():   # 16-bit overflow: predict this batch in 32-bit
+                o = model(normalise(v)).float()
+                LAST_EPOCH["32-bit batches"] += 1
             o = torch.softmax(o, dim=1) if head == "classes" else o.squeeze(1)
             acc = o if acc is None else acc + o
         out.append((acc / (8 if tta else 1)).cpu())
