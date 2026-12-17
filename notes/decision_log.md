@@ -21,6 +21,24 @@ Write down what we decided, *why*, and what we rejected, so we (and the examiner
 
 ---
 
+## D-024: The final model is ENS-03
+- **Date:** 2026-12-17
+- **Status:** ✅ Accepted (before the test set or Messidor-2 was used)
+- **Decided by:** Malak (model improvements, issue #19)
+- **Context:**
+  - Issue #19 ended with nine training runs (EXP-002 to EXP-010), test-time augmentation (TTA) for each, and three combinations of runs (ENS-01, ENS-02, ENS-03); 21 candidates in all (`4_modeling/05_final_combination.ipynb`, Step 4).
+  - ENS-03 averages the TTA predictions of the eight runs whose QWK is not clearly below EXP-002's (every run except EXP-007), a rule fixed before ENS-03 was computed.
+  - Validation QWK: ENS-03 0.855, ENS-02 0.852, ENS-01 0.851, EXP-003 with TTA 0.851, EXP-008 with TTA 0.850. ENS-03 against EXP-002: +0.019 (95% interval +0.009 to +0.029); against ENS-02: +0.003 (−0.002 to +0.008).
+  - ENS-03 needs 64 network passes per photo (8 models × 8 views); EXP-003 with TTA needs 8.
+- **Decision:** the final model is **ENS-03**, the candidate with the highest validation QWK (D-023). Its validation scores: QWK 0.855, accuracy 0.768, macro-F1 0.636, referable DR sensitivity 0.861 and specificity 0.936. The test set and Messidor-2 are now used once, on ENS-03 (`5_evaluation/`, issue #15).
+- **Alternatives considered:**
+  - EXP-003 with TTA (QWK 0.851): one model and 8 passes per photo, simpler for Grad-CAM and the model service, but referable sensitivity 0.847 against 0.861 and more key mistakes; choosing it would set D-023 aside after the results were known.
+  - ENS-02 (QWK 0.852, 32 passes): no clear difference from ENS-03, but more key mistakes.
+- **Consequences:**
+  - The model service and Grad-CAM work with eight models: Grad-CAM averages the heatmaps of the eight members. The time per photo in the service is to be measured (issue #17).
+  - The validation QWK of ENS-03 is slightly optimistic (the best of 21 candidates); the test set gives the unbiased score.
+- **Evidence / links:** D-021, D-023; `4_modeling/05_final_combination.ipynb`; `4_modeling/experiments.md`.
+
 ## D-023: The final model is chosen by validation QWK; D-021 still tells which changes are real
 - **Date:** 2026-12-13
 - **Status:** ✅ Accepted (fixed before the ensemble, EXP-006 and later runs were looked at)
