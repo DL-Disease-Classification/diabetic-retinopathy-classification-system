@@ -11,6 +11,7 @@
 | [`02_compare_runs.ipynb`](02_compare_runs.ipynb) | Compares the saved runs: confusion matrices side by side, the key mistakes for patients, combining the runs (ENS-01) and the mistakes by source. No training | CPU |
 | [`03_test_time_augmentation.ipynb`](03_test_time_augmentation.ipynb) | Reloads the saved models and averages each photo's predictions over 8 flipped and turned versions (test-time augmentation); also ENS-02, the members of ENS-01 with it. No training (issue #19) | T4 GPU |
 | [`04_report_figures.ipynb`](04_report_figures.ipynb) | Draws the report figures from the saved validation results of every run (QWK changes with intervals, TTA effect, recall by grade, confusion matrices, ROC curves, key mistakes, QWK by source, learning curves). No training and no retina photos (issue #19) | CPU |
+| [`05_final_combination.ipynb`](05_final_combination.ipynb) | ENS-03: the TTA predictions of every run not clearly worse than EXP-002, averaged; ranks all candidates for the final model by validation QWK (D-023). No training (issue #19) | T4 GPU |
 | [`exp_002_b0_384.ipynb`](exp_002_b0_384.ipynb) | **EXP-002**, the baseline: EfficientNet-B0 at 384 px | T4 GPU |
 | [`exp_003_b0_512.ipynb`](exp_003_b0_512.ipynb) | **EXP-003**: the same at 512 px, compared with EXP-002 | T4 GPU |
 | [`exp_004_b0_384_weights.ipynb`](exp_004_b0_384_weights.ipynb) | **EXP-004**: square-root class weights | T4 GPU (Colab or Kaggle) |
