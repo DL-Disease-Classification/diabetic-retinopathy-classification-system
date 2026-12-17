@@ -5,9 +5,12 @@ Shared by every training run, so the runs differ only in the settings they choos
 - ``FundusDataset``: reads the prepared 512 px photos (D-018), blacks out everything outside
   the retina's circle (``circle_mask``, D-020), resizes them to the input size and, for
   training, adds random changes (augmentation).
-- ``make_model``: an ImageNet-pretrained network with a new 5-grade output.
-- ``train_one_epoch`` and ``predict``: one pass over the training photos, and the model's
-  probabilities for a set of photos.
+- ``make_model``: an ImageNet-pretrained network (EfficientNet-B0, B2 or B3) with a new output:
+  5 grades, or one number on the 0-4 grade scale (``head="number"``).
+- ``make_ema``: an exponential moving average of the model's weights, updated after every step.
+- ``train_one_epoch``, ``predict`` and ``evaluate``: one pass over the training photos, the
+  model's probabilities for a set of photos (optionally averaged over 8 flipped and turned
+  versions of each photo, ``tta=True``), and those probabilities with the validation loss.
 - ``grading_metrics``, ``metrics_by_group`` and ``paired_bootstrap``: the scores of D-006, the
   same scores per source or per image quality, and how sure a difference between two runs is.
 """
@@ -33,6 +36,7 @@ STD = np.array([0.229, 0.224, 0.225], np.float32)       # expected by the pretra
 BAND_MAX = 0.20      # each added black band at the top or bottom covers up to this share of the photo (D-020)
 SIDE_BAND_MAX = 0.10 # each added black band at the left or right covers up to this share of the photo (D-020)
 REFERABLE = 2        # referable DR: Moderate or worse (D-006)
+LAST_EPOCH = {"skipped steps": 0, "32-bit batches": 0}   # overflow counts of the last train / predict call
 EYEQ_NAMES = {0: "Good", 1: "Usable", 2: "Reject"}
 
 
@@ -144,14 +148,35 @@ def eyeq_quality(paths):
 # Model and training
 # ---------------------------------------------------------------------------------------------
 
-def make_model(arch="efficientnet_b0", pretrained=True, n_classes=5):
-    """An ImageNet-pretrained torchvision network whose last layer predicts the 5 grades."""
-    if arch != "efficientnet_b0":
+NETWORKS = {
+    "efficientnet_b0": (torchvision.models.efficientnet_b0, torchvision.models.EfficientNet_B0_Weights.IMAGENET1K_V1),
+    "efficientnet_b2": (torchvision.models.efficientnet_b2, torchvision.models.EfficientNet_B2_Weights.IMAGENET1K_V1),
+    "efficientnet_b3": (torchvision.models.efficientnet_b3, torchvision.models.EfficientNet_B3_Weights.IMAGENET1K_V1),
+}
+HEADS = ("classes", "number")
+
+
+def make_model(arch="efficientnet_b0", pretrained=True, n_classes=5, head="classes"):
+    """An ImageNet-pretrained torchvision network with a new last layer. ``head="classes"``
+    predicts the 5 grades; ``head="number"`` predicts one number on the 0-4 grade scale."""
+    if arch not in NETWORKS:
         raise ValueError(f"Unknown network: {arch}")
-    weights = torchvision.models.EfficientNet_B0_Weights.IMAGENET1K_V1 if pretrained else None
-    model = torchvision.models.efficientnet_b0(weights=weights)
-    model.classifier[1] = torch.nn.Linear(model.classifier[1].in_features, n_classes)
+    if head not in HEADS:
+        raise ValueError(f"Unknown head: {head}")
+    build, weights = NETWORKS[arch]
+    model = build(weights=weights if pretrained else None)
+    outputs = n_classes if head == "classes" else 1
+    model.classifier[1] = torch.nn.Linear(model.classifier[1].in_features, outputs)
     return model
+
+
+def make_ema(model, decay=0.999):
+    """A copy of ``model`` whose weights are an exponential moving average of the model's
+    weights, updated after every training step (``train_one_epoch(..., ema=...)``). Its weights
+    change more smoothly than the model's own, which often scores slightly better. The batch
+    normalisation statistics are averaged too."""
+    from torch.optim.swa_utils import AveragedModel, get_ema_multi_avg_fn
+    return AveragedModel(model, multi_avg_fn=get_ema_multi_avg_fn(decay), use_buffers=True)
 
 
 def class_weights(labels, kind, n_classes=5):
@@ -176,36 +201,114 @@ def warmup_cosine(optimizer, total_steps, warmup_steps):
     return torch.optim.lr_scheduler.LambdaLR(optimizer, factor)
 
 
-def train_one_epoch(model, loader, optimizer, scheduler, scaler, device, weight=None):
-    """One pass over the training photos. Returns ``(mean loss, photos per second)``."""
+def train_one_epoch(model, loader, optimizer, scheduler, scaler, device, weight=None, head="classes", ema=None):
+    """One pass over the training photos. Returns ``(mean loss, photos per second)``.
+
+    The loss is cross-entropy for ``head="classes"`` (with optional grade ``weight``), and the
+    mean squared distance to the true grade for ``head="number"``. With ``ema``, the moving
+    average of the weights is updated after every step.
+
+    A step whose loss is not a number (a 16-bit overflow in the forward pass) is skipped, and the
+    batch-norm statistics are restored to their values before it; ``LAST_EPOCH["skipped steps"]``
+    counts these steps. Steps with a finite loss are unchanged."""
+    if head == "number" and weight is not None:
+        raise ValueError("Grade weights are only used with head='classes'.")
     model.train()
     amp = device.type == "cuda"
-    total, n, t0 = 0.0, 0, time.time()
+    stats = [b for b in model.buffers() if b.is_floating_point()]   # batch-norm running statistics
+    saved = [b.clone() for b in stats]
+    total, n, skipped, t0 = 0.0, 0, 0, time.time()
     for x, y in loader:
         x, y = normalise(x.to(device, non_blocking=True)), y.to(device, non_blocking=True)
+        torch._foreach_copy_(saved, stats)
         with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=amp):
-            loss = F.cross_entropy(model(x), y, weight=weight)
-        optimizer.zero_grad(set_to_none=True)
-        scaler.scale(loss).backward()
-        scaler.step(optimizer)
-        scaler.update()
+            out = model(x)
+            loss = F.cross_entropy(out, y, weight=weight) if head == "classes" else None
+        if head == "number":
+            loss = F.mse_loss(out.float().squeeze(1), y.float())
+        value = loss.item()
+        if not math.isfinite(value):
+            # A 16-bit overflow in this forward pass: skip the step and undo its update of the
+            # batch-norm statistics, which would otherwise carry the nan into every later prediction.
+            torch._foreach_copy_(stats, saved)
+            skipped += 1
+        else:
+            optimizer.zero_grad(set_to_none=True)
+            scaler.scale(loss).backward()
+            scaler.step(optimizer)
+            scaler.update()
+            total += value * len(y)
+            n += len(y)
         scheduler.step()
-        total += loss.item() * len(y)
-        n += len(y)
-    return total / n, n / (time.time() - t0)
+        if ema is not None:
+            ema.update_parameters(model)
+    LAST_EPOCH["skipped steps"] = skipped
+    return (total / n if n else float("nan")), (n + skipped * loader.batch_size) / (time.time() - t0)
+
+
+def scores_to_probs(scores, n_classes=5):
+    """Numbers on the 0-4 grade scale -> probabilities for the 5 grades, so that the same scores,
+    tables and combinations of runs apply to both heads. Grade ``k`` gets a weight of
+    ``exp(-(score - k)^2)``: the most probable grade is the nearest whole number (cut-offs at
+    0.5, 1.5, 2.5 and 3.5), and the summed probability of grades 2-4 rises with the score."""
+    s = np.asarray(scores, dtype=np.float64)[:, None]
+    z = -(s - np.arange(n_classes)[None, :]) ** 2
+    z -= z.max(1, keepdims=True)
+    p = np.exp(z)
+    return p / p.sum(1, keepdims=True)
+
+
+def _views(x):
+    """The 8 flipped and turned versions of a batch of square photos (turns of 0, 90, 180 and
+    270 degrees, each with and without a left-right flip). A retina has no fixed orientation
+    in these datasets, and training already uses every angle and flips."""
+    for flip in (False, True):
+        xf = torch.flip(x, dims=(3,)) if flip else x
+        for k in range(4):
+            yield torch.rot90(xf, k, dims=(2, 3))
 
 
 @torch.no_grad()
-def predict(model, loader, device):
-    """The model's probabilities for every photo of ``loader``: array of shape (photos, 5)."""
+def predict(model, loader, device, head="classes", tta=False, raw=False):
+    """The model's probabilities for every photo of ``loader``: array of shape (photos, 5).
+
+    With ``tta=True``, the outputs for the 8 flipped and turned versions of each photo are
+    averaged (test-time augmentation). For ``head="number"``, the numbers are turned into
+    probabilities with ``scores_to_probs``; with ``raw=True`` the numbers themselves are returned.
+    A batch whose 16-bit outputs overflow is predicted again in 32-bit; ``LAST_EPOCH["32-bit batches"]``
+    counts these batches."""
     model.eval()
     amp = device.type == "cuda"
+    LAST_EPOCH["32-bit batches"] = 0
     out = []
     for x, _ in loader:
-        with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=amp):
-            logits = model(normalise(x.to(device, non_blocking=True)))
-        out.append(torch.softmax(logits.float(), dim=1).cpu())
-    return torch.cat(out).numpy()
+        x = x.to(device, non_blocking=True)
+        acc = None
+        for v in (_views(x) if tta else [x]):
+            with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=amp):
+                o = model(normalise(v)).float()
+            if amp and not torch.isfinite(o).all():   # 16-bit overflow: predict this batch in 32-bit
+                o = model(normalise(v)).float()
+                LAST_EPOCH["32-bit batches"] += 1
+            o = torch.softmax(o, dim=1) if head == "classes" else o.squeeze(1)
+            acc = o if acc is None else acc + o
+        out.append((acc / (8 if tta else 1)).cpu())
+    res = torch.cat(out).numpy()
+    if head == "number" and not raw:
+        return scores_to_probs(res)
+    return res
+
+
+def evaluate(model, loader, device, y, head="classes", tta=False):
+    """``(probabilities, validation loss)`` for the photos of ``loader`` with true grades ``y``.
+    The loss is the training loss of the head: cross-entropy, or the mean squared distance of
+    the predicted number to the true grade."""
+    y = np.asarray(y)
+    if head == "classes":
+        probs = predict(model, loader, device, head, tta)
+        return probs, float(-np.log(np.clip(probs[np.arange(len(y)), y], 1e-7, 1)).mean())
+    scores = predict(model, loader, device, head, tta, raw=True)
+    return scores_to_probs(scores), float(((scores - y) ** 2).mean())
 
 
 # ---------------------------------------------------------------------------------------------
