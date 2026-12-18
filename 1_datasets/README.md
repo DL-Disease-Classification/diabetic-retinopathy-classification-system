@@ -144,14 +144,14 @@ Source: `2_data_exploration/04_confirmed_near_duplicates.ipynb`, Step 6. This is
 
 ---
 
-## 2. External test set: Messidor-2 (planned)
+## 2. External test set: Messidor-2
 
 | | |
 |---|---|
 | **Images** | 1,748 macula-centred fundus photos (874 examinations, two eyes each), from French hospitals |
 | **Labels** | DR grades adjudicated by a panel of 3 retina specialists (Krause et al., 2018), on Kaggle as [`google-brain/messidor2-dr-grades`](https://www.kaggle.com/datasets/google-brain/messidor2-dr-grades) |
 | **Get the images** | Request from ADCIS: https://www.adcis.net/en/third-party/messidor2/ (free for academic use) |
-| **How we use it** | **Final external test only.** Every Messidor image is removed from the training pool first |
+| **How we use it** | **Final external test only** (`5_evaluation/01_test_final_model.ipynb`). Every Messidor image is removed from the training pool first. Our copy of the images is kept as a private Kaggle dataset and never shared |
 | **Required acknowledgement** | "Kindly provided by the Messidor program partners (see https://www.adcis.net/en/third-party/messidor/)." |
 
 ## 3. Optional second external test: IDRiD
