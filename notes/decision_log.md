@@ -23,25 +23,25 @@ We write every important project decision here, **newest at the top**: what we d
 ## D-024: The final model is ENS-03
 - **Date:** 2026-12-17
 - **Status:** ✅ Accepted (before the test set or Messidor-2 was used)
-- **Decided by:** Malak (model improvements, issue #19)
+- **Decided by:** Malak (model improvements)
 - **Context:**
-  - Issue #19 ended with nine training runs (EXP-002 to EXP-010), test-time augmentation (TTA) for each, and three combinations of runs (ENS-01, ENS-02, ENS-03): 21 candidates in all (`4_modeling/05_final_combination.ipynb`, Step 4).
+  - The model improvements ended with nine training runs (EXP-002 to EXP-010), test-time augmentation (TTA) for each, and three combinations of runs (ENS-01, ENS-02, ENS-03): 21 candidates in all (`4_modeling/05_final_combination.ipynb`, Step 4).
   - ENS-03 averages the TTA predictions of the eight runs whose QWK is not clearly below EXP-002's (every run except EXP-007). We fixed this rule before computing ENS-03.
   - Validation QWK: ENS-03 0.855, ENS-02 0.852, ENS-01 0.851, EXP-003 with TTA 0.851, EXP-008 with TTA 0.850. ENS-03 against EXP-002: +0.019 (95% interval +0.009 to +0.029); against ENS-02: +0.003 (−0.002 to +0.008).
   - ENS-03 needs 64 network passes per photo (8 models × 8 views); EXP-003 with TTA needs 8.
-- **Decision:** our final model is **ENS-03**, the candidate with the highest validation QWK (D-023). Its validation scores: QWK 0.855, accuracy 0.768, macro-F1 0.636, referable DR sensitivity 0.861 and specificity 0.936. We now use the test set and Messidor-2 once, on ENS-03 (`5_evaluation/`, issue #15).
+- **Decision:** our final model is **ENS-03**, the candidate with the highest validation QWK (D-023). Its validation scores: QWK 0.855, accuracy 0.768, macro-F1 0.636, referable DR sensitivity 0.861 and specificity 0.936. We now use the test set and Messidor-2 once, on ENS-03 (`5_evaluation/`).
 - **Alternatives considered:**
   - EXP-003 with TTA (QWK 0.851): only one model and 8 passes per photo, so simpler for Grad-CAM and the model service. But its referable sensitivity is 0.847 vs 0.861, and it has more missed referrals (180 vs 164), missed advanced cases (15 vs 13) and answers off by two grades or more (251 vs 234), though fewer false alarms (102 vs 108) (`4_modeling/04_report_figures.ipynb`, Figure 6). Choosing it would also mean setting D-023 aside after seeing the results.
   - ENS-02 (QWK 0.852, 32 passes): no clear difference from ENS-03, but more of each key mistake.
 - **Consequences:**
-  - The model service and Grad-CAM work with eight models: for Grad-CAM we average the heatmaps of the eight members. We still need to measure the time per photo in the service (issue #17).
+  - The model service and Grad-CAM work with eight models: for Grad-CAM we average the heatmaps of the eight members. We still need to measure the time per photo in the model service.
   - The validation QWK of ENS-03 is a bit optimistic, since it is the best of 21 candidates; the test set gives the unbiased score.
 - **Evidence / links:** D-021, D-023; `4_modeling/05_final_combination.ipynb`; `4_modeling/experiments.md`.
 
 ## D-023: The final model is chosen by validation QWK; D-021 still tells which changes are real
 - **Date:** 2026-12-13
 - **Status:** ✅ Accepted (fixed before the ensemble, EXP-006 and later runs were looked at)
-- **Decided by:** Malak (baseline training, issue #14)
+- **Decided by:** Malak (baseline training)
 - **Context:**
   - After EXP-002 to EXP-005, no single change passed D-021: every validation QWK was between 0.833 and 0.843, and every difference from EXP-002 had a 95% interval that includes 0.
   - D-021 keeps the simpler or cheaper setting when a gain is not clearly real. That protects the report from claims that rest on chance, but our priority is the most accurate model.
@@ -59,7 +59,7 @@ We write every important project decision here, **newest at the top**: what we d
 ## D-022: Trained models are kept as a private Kaggle model
 - **Date:** 2026-12-12
 - **Status:** ✅ Accepted
-- **Decided by:** Malak (baseline training, issue #14)
+- **Decided by:** Malak (baseline training)
 - **Context:** every training run produces weights (about 16 MB for EfficientNet-B0) that later runs, the evaluation, Grad-CAM and the model service need to load. Colab loses its files when the runtime ends, and we don't use Google Drive (D-002). The models are trained on EyePACS, APTOS and DDR photos, whose terms allow research use only.
 - **Decision:** each run uploads its kept model, settings, learning curves and validation predictions as a new version of our **private** Kaggle model `malaakbattatt/dr-grading`, one variation per run (`exp-002`, `exp-003`, …). The notebook stops if the model is public, and checks after the upload that it is private.
 - **Alternatives considered:**
@@ -71,7 +71,7 @@ We write every important project decision here, **newest at the top**: what we d
 ## D-021: How training runs are compared
 - **Date:** 2026-12-12
 - **Status:** ✅ Accepted (fixed before any training run on the final split)
-- **Decided by:** Malak (baseline training, issue #14)
+- **Decided by:** Malak (baseline training)
 - **Context:** the baseline runs change one setting at a time (input size, imbalance handling, EyeQ Reject photos, family B copies; D-009, D-019). On 2,864 validation photos, two runs can differ in QWK just by chance, so "higher" is not enough reason to keep a change.
 - **Decision:**
   - Both runs predict the same validation photos. We measure the difference in **QWK** with a **paired bootstrap** (the photos resampled 2,000 times, the same photos for both runs), which gives its 95% interval.
@@ -87,7 +87,7 @@ We write every important project decision here, **newest at the top**: what we d
 ## D-020: APTOS camera layout: handled in training and checked by source and Grad-CAM
 - **Date:** 2026-12-12
 - **Status:** ✅ Accepted. **Extended on 2026-12-12** after the training-input check: side bands (point 2 below).
-- **Decided by:** Malak (image preparation, issue #11; side bands: baseline training, issue #14)
+- **Decided by:** Malak (image preparation; side bands: baseline training)
 - **Context:**
   - The second run of `3_data_preparation/02_prepare_images.ipynb` (revised crop) centres every retina: 1.0% of photos are more than 26 px off-centre (limit 2%).
   - **The pre-set grade check failed:** among APTOS photos, 0.17% of No DR photos are off-centre against 5.62% of Mild and 7.95% of Proliferative photos (largest difference 7.79 points; limit 2). EyePACS and DDR are even across grades.
@@ -106,7 +106,7 @@ We write every important project decision here, **newest at the top**: what we d
 ## D-019: Image quality: EyeQ labels as a training experiment and an evaluation breakdown
 - **Date:** 2026-12-12
 - **Status:** ✅ Accepted (fixed before counting Reject photos in our data)
-- **Decided by:** Malak (image preparation, issue #11)
+- **Decided by:** Malak (image preparation)
 - **Context:**
   - Some photos are too blurry, dark or bright to show lesions, but they still have a grade.
   - The EyeQ dataset (Fu et al., MICCAI 2019) grades 28,792 EyePACS images as Good, Usable or Reject. It covers **5,324 of our 16,070 EyePACS photos (33%)** and no APTOS or DDR photos.
@@ -125,7 +125,7 @@ We write every important project decision here, **newest at the top**: what we d
 ## D-018: Prepared images: cropped, square, 512 px, kept as a private Kaggle dataset
 - **Date:** 2026-12-11
 - **Status:** ✅ Accepted (fixed before the preparation was run). **Crop revised on 2026-12-12** after the first run (points 1–2 below).
-- **Decided by:** Malak (image preparation, issue #11)
+- **Decided by:** Malak (image preparation)
 - **Context:**
   - The training setup test (`4_modeling/00_training_setup_test.ipynb`) found that loading is the bottleneck: 2 CPU workers load 39 photos/s at 384 px, while the GPU trains 159 photos/s. One epoch took about 7 minutes.
   - Decoding the full-size photos is the slow part, so preparing them once removes most of that work.
@@ -152,10 +152,10 @@ We write every important project decision here, **newest at the top**: what we d
 ## D-017: The split: by patient, 70 / 15 / 15, balanced by grade and source
 - **Date:** 2026-12-11
 - **Status:** ✅ Accepted (fixed before the split was run)
-- **Decided by:** Malak (split, issue #4)
+- **Decided by:** Malak (split)
 - **Context:**
   - The split that came with the dataset leaks (D-003), so we make our own (D-004).
-  - The data audit (issue #5) produced the selection to split: 19,941 base photos and 3,602 family B copies (D-016).
+  - The data audit produced the selection to split: 19,941 base photos and 3,602 family B copies (D-016).
   - Severe is the smallest grade, with 1,093 base photos.
 - **Decision:**
   1. **Groups:** photos are grouped by patient (an EyePACS patient's photos together; any other photo alone), and a group never spans two sides.
@@ -176,7 +176,7 @@ We write every important project decision here, **newest at the top**: what we d
 ## D-016: Near duplicates: keep only pairs confirmed by eye
 - **Date:** 2026-12-10
 - **Status:** ✅ Accepted. **Outcome** (`04_confirmed_near_duplicates.ipynb`, 2026-12-10): 39 pairs scored 0.90 or more; checked by eye, all 39 show the same eye (35 the same photo, 4 unsure). With the exact duplicates: 164 groups, 338 photo IDs. The policy removes 210 photos, leaving 19,941 base and 3,602 family B photos.
-- **Decided by:** Malak (data audit, issue #5)
+- **Decided by:** Malak (data audit)
 - **Context:**
   - **The matcher failed D-014 on our data** (`03_near_duplicates.ipynb`, run of 2026-11-24).
     - At the threshold the rule gave (0.715), it found 98.84% of the copies and 98.42% of the re-saved photos; at least 99% was required.
@@ -201,7 +201,7 @@ We write every important project decision here, **newest at the top**: what we d
 ## D-015: The near-duplicate matcher: method, development data and scope
 - **Date:** 2026-11-24
 - **Status:** ✅ Accepted (method and scope). Whether it passes on our data is decided by D-014's rule in notebook 03. **It did not pass** (2026-11-24); since D-016 the matcher only proposes pairs for a check by eye.
-- **Decided by:** Malak (data audit, issue #5)
+- **Decided by:** Malak (data audit)
 - **Context:**
   - Exact copies are found by fingerprints (D-012).
   - Near copies (resized, re-compressed, squeezed, flipped, recoloured) need a matcher.
@@ -216,7 +216,7 @@ We write every important project decision here, **newest at the top**: what we d
      - the threshold is the lowest score at which both different-eye sets have at most 0.1% false matches;
      - a same-photo pair counts as found only if the quick search (10 candidates) finds it **and** its score reaches the threshold.
   4. **Scope:** the matcher finds the same **photo**, not every photo of the same eye.
-     - EyePACS: both eyes of a patient are kept together in the split through the patient number (issue #4). Note: notebook 04 found all 14 confirmed EyePACS near copies filed under two different patient numbers, so the patient number alone does not catch copies of one eye (see D-016's outcome).
+     - EyePACS: both eyes of a patient are kept together in the split through the patient number (D-017). Note: notebook 04 found all 14 confirmed EyePACS near copies filed under two different patient numbers, so the patient number alone does not catch copies of one eye (see D-016's outcome).
      - APTOS and DDR have **no patient IDs**, so we can't detect two different photos of the same eye there. We state this as a limitation.
 - **Alternatives considered:**
   - Perceptual hashes. Rejected: they mostly encode the shared bright-disc-on-black shape.
@@ -230,7 +230,7 @@ We write every important project decision here, **newest at the top**: what we d
 ## D-014: How the near-duplicate threshold is chosen
 - **Date:** 2026-11-21
 - **Status:** ✅ Accepted (fixed before the matcher was run on the real data). **Outcome:** the matcher failed this test (`03_near_duplicates.ipynb`, 2026-11-24); see D-016.
-- **Decided by:** Malak (data audit, issue #5)
+- **Decided by:** Malak (data audit)
 - **Context:**
   - Byte-identical copies are found exactly (D-012).
   - Copies that were resized, re-compressed, flipped or recoloured need a similarity score and a threshold.
@@ -248,7 +248,7 @@ We write every important project decision here, **newest at the top**: what we d
 ## D-013: Model input size at most 512 px
 - **Date:** 2026-11-21
 - **Status:** ✅ Accepted (rule fixed before measuring)
-- **Decided by:** Malak (data audit, issue #5)
+- **Decided by:** Malak (data audit)
 - **Context:** the docs assumed the images are ~600 px. Enlarging a small photo adds no detail.
 - **Decision:**
   - Rule: the input size must not exceed the shorter side of 95% of base-dataset photos.
@@ -269,7 +269,7 @@ We write every important project decision here, **newest at the top**: what we d
 ## D-012: Duplicate photos under different names
 - **Date:** 2026-11-21
 - **Status:** ✅ Accepted. Applied after the near-duplicate check (D-014), together with the near copies it finds.
-- **Decided by:** Malak (data audit, issue #5)
+- **Decided by:** Malak (data audit)
 - **Context:** `2_data_exploration/02_image_audit.ipynb`, steps 5–6.
   - 177 groups of byte-identical files carry different photo names. They form **135 duplicate photo groups** (275 photo IDs).
   - All are within one source: APTOS 123, DDR 9, Messidor-1 2, IDRiD 1.
@@ -289,7 +289,7 @@ We write every important project decision here, **newest at the top**: what we d
 ## D-011: Trust the folder labels (verified)
 - **Date:** 2026-11-20
 - **Status:** ✅ Accepted
-- **Decided by:** Malak (data audit, issue #5)
+- **Decided by:** Malak (data audit)
 - **Context:** Several patterns made us doubt the labels: IDRiD conflicts, and DDR names whose last number disagreed with the folder 30% of the time.
 - **Decision:** Keep the folder labels for EyePACS, APTOS and DDR.
 - **Evidence:** every photo was matched to its original dataset's official label file, and agreement was **100%** for all three sources:
@@ -328,7 +328,7 @@ We write every important project decision here, **newest at the top**: what we d
 ## D-008: Drop all IDRiD images
 - **Date:** 2026-11-19
 - **Status:** ✅ Accepted
-- **Decided by:** Malak (data audit, issue #5)
+- **Decided by:** Malak (data audit)
 - **Context:** 22 IDRiD files appear under two different grades, and each pair is the byte-identical file. Likely cause: IDRiD's train and test sets both number from `IDRiD_001`, and grades were matched by name. So any IDRiD label in this dataset may be wrong.
 - **Decision:** Remove all 233 IDRiD files from the training pool.
 - **Alternatives considered:** Drop only the 22 conflicting photos. Rejected, because the other labels may be wrong in the same way without showing a conflict.
@@ -338,7 +338,7 @@ We write every important project decision here, **newest at the top**: what we d
 ## D-007: Selection rule (v3): one trustworthy file per photo
 - **Date:** 2026-11-19, revised 2026-11-20 and 2026-11-23
 - **Status:** ✅ Accepted for *which file to keep per photo*. Final counts depend on the duplicate checks (D-012, D-014).
-- **Decided by:** Malak (data audit, issue #5)
+- **Decided by:** Malak (data audit)
 - **Context:**
   - 24,916 distinct photos sit behind 45,327 files.
   - v1 and v2 of this rule judged the augmentation codes from single examples and 20-pair samples, and those results changed when the notebook was re-run.

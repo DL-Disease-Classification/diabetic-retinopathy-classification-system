@@ -1,4 +1,4 @@
-"""Training and validation of the DR grading models (issue #14).
+"""Training and validation of the DR grading models.
 
 Shared by every training run, so the runs differ only in the settings they choose:
 

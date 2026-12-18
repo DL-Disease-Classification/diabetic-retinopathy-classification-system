@@ -1,4 +1,4 @@
-"""Mock of the DR model service, following the /predict contract (`7_web_app/api_contract.md`, v0.2).
+"""Mock of the DR model service, following the /predict contract (`7_apps/api_contract.md`, v0.2).
 
 Every answer has exactly the shape the real model will return, but the grade, the confidences and
 the heatmap are made up. They are derived from a fingerprint of the photo, so the same photo always
@@ -6,7 +6,7 @@ gets the same answer. The photo itself is prepared with the project's real prepa
 (`src/preprocess.py`), so `image_png` is what the real model will see.
 
 Run from the repository root:
-    uvicorn app:app --app-dir 7_web_app/backend --reload
+    uvicorn app:app --app-dir 7_apps/backend --reload
 """
 import base64
 import hashlib

@@ -2,7 +2,7 @@
 
 **Goal:** turn the raw pool into a clean, leak-free dataset (see D-004 in [`../notes/decision_log.md`](../notes/decision_log.md)).
 
-## Starting point (from issue #5, the data audit)
+## Starting point (from the data audit, `2_data_exploration/`)
 
 Don't re-implement the cleaning. Use the shared code, exactly as in `2_data_exploration/04_confirmed_near_duplicates.ipynb`, Step 6. It applies selection rule v3 (D-007), leaves out blank files, and applies the duplicate policy (D-012) to exact copies plus the near copies confirmed by eye (D-016):
 
@@ -33,7 +33,7 @@ kept, removed = dup.apply_duplicate_policy(clean, group_of, df)
 # Expected: base 19,941 + family B 3,602 photos (notebook 04, Step 6)
 ```
 
-## Rules for the split (`01_make_split.ipynb`, issue #4)
+## Rules for the split (`01_make_split.ipynb`)
 
 1. **Split by `patient`, never by file.** Both eyes of an EyePACS patient go to the same split.
 2. **`train_only` rows go to train**: every kept copy (family A **or** B), plus the other eye of their patient. Split the *full* selection once, so validation and test stay identical whether or not family B copies are used (D-009).

@@ -77,7 +77,7 @@ Since D-016, the matcher only proposes pairs scoring 0.90 or more, and each one 
   - 33 score above 0.9: DeepDRiD's own near-identical second photos (mean pixel difference 0.4 / 255);
   - 29 score between the threshold and 0.9: photos taken moments apart, with almost the same framing;
   - 730 score below the threshold: photos with different framing.
-- **Consequence for the split (issue #4):**
+- **Consequence for the split:**
   - **EyePACS:** both eyes of a patient are kept together through the patient number in the file name.
   - **APTOS and DDR:** the files carry **no patient IDs**, so two different photos of the same eye there can't be detected. This is a limitation of the data, stated in the report.
 - **Very poor photos** (nearly black, or no visible vessels) can't be matched reliably. They are listed as "no usable field of view" when the field can't be found at all.
