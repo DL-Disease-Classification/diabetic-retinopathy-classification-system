@@ -1,4 +1,4 @@
-# 7 · Web app
+# 7 · Apps (web and mobile)
 
 **Goal:** let doctors and patients upload a fundus photo and get a grade plus an explanation heatmap.
 
@@ -8,9 +8,11 @@
 
 ## Layout
 ```
-backend/   the model service: for now a mock that follows the contract (see backend/README.md)
-frontend/  user interface
+api_contract.md   what the apps send to the model service and what comes back
+backend/          the model service: for now a mock that follows the contract (see backend/README.md)
 ```
+The web app and the mobile app are **one Flutter project**, built for both. For now it is developed in a separate, private repository; we may add it here later. The app talks to the model service only through the contract.
+
 The real model service will replace the mock in `backend/`, behind the same endpoints. Its weights will be loaded from outside the repository.
 Model weights are **never** committed here.
 

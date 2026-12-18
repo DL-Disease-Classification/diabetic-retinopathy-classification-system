@@ -31,7 +31,7 @@ The model also **explains its prediction**: it highlights the regions of the ima
 | Modeling | `4_modeling/` | ✅ final model chosen (ENS-03) |
 | Evaluation | `5_evaluation/` | ⬜ next |
 | Explainability | `6_explainability/` | ⬜ |
-| Web and mobile apps | `7_web_app/` | 🟡 API contract and a mock model service done; apps in progress |
+| Web and mobile apps | `7_apps/` | 🟡 API contract and a mock model service done; apps in progress |
 | Final report & presentation | `8_final_presentation/` | ⬜ |
 
 ⬜ not started · 🟡 in progress · ✅ done
@@ -80,7 +80,7 @@ The model also **explains its prediction**: it highlights the regions of the ima
 4_modeling/            training notebooks, experiment log and report figures
 5_evaluation/          metrics, external testing, error analysis
 6_explainability/      Grad-CAM and other explanation methods
-7_web_app/             API contract and the model service (backend)
+7_apps/                API contract and the model service (the Flutter app is developed separately for now)
 8_final_presentation/  report, slides, figures
 src/                   shared Python code used by the notebooks
 collaboration/         roles, team norms, meeting notes
@@ -113,8 +113,6 @@ token = userdata.get("GITHUB_TOKEN")
 4. Run the notebooks in folder order. Each notebook downloads the data it needs. Download instructions are in [`1_datasets/README.md`](1_datasets/README.md).
 
 The prepared photos (made by `3_data_preparation/02_prepare_images.ipynb`) are kept as a **private Kaggle dataset**, and the trained models as a **private Kaggle model** (D-018, D-022). The notebooks in `4_modeling/` read them from there. They are private because the original datasets' licences don't let us share the photos, so running these notebooks needs access from the team.
-
-New to the tools? Start with the team's learning plan: [`0_domain_study/study_plan.md`](0_domain_study/study_plan.md).
 
 Images and model weights are **not stored in this repo**. They're too large, and the datasets have their own licences.
 

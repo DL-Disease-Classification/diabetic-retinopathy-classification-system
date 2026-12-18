@@ -2,6 +2,10 @@
 
 **Goal:** train DR grading models on the clean split (`split_v1`, D-017), with the prepared photos (D-018).
 
+## Final model
+
+**ENS-03** (D-024): the average of 8 runs (EXP-002 to EXP-006 and EXP-008 to EXP-010), each with test-time augmentation (8 flipped and turned versions of each photo), so 64 network passes per photo. Validation QWK 0.855, against 0.836 for the baseline EXP-002 (+0.019, 95% interval +0.009 to +0.029). We chose it on 2026-12-17 by the rule of D-023, before using the test set. Details: [`05_final_combination.ipynb`](05_final_combination.ipynb), Step 4, and the "Final model" section of [`experiments.md`](experiments.md).
+
 ## Notebooks
 
 | Notebook | What it does | Runtime |
@@ -21,6 +25,12 @@
 | [`exp_008_b3_384.ipynb`](exp_008_b3_384.ipynb) | **EXP-008**: a larger network, EfficientNet-B3 | T4 GPU (Colab or Kaggle) |
 | [`exp_009_b0_384_ema.ipynb`](exp_009_b0_384_ema.ipynb) | **EXP-009**: a moving average of the weights is evaluated and kept | T4 GPU (Colab or Kaggle) |
 | [`exp_010_b0_384_number.ipynb`](exp_010_b0_384_number.ipynb) | **EXP-010**: the grade predicted as one number on the 0–4 scale | T4 GPU (Colab or Kaggle) |
+
+## Figures
+
+[`figures/`](figures/) holds the 8 report figures drawn by [`04_report_figures.ipynb`](04_report_figures.ipynb), as 300 dpi PNG files: the QWK change of each candidate compared with EXP-002, the effect of TTA, recall by grade, confusion matrices, ROC curves for referable DR, the key mistakes, QWK by source and the learning curves. They show validation results only and contain no retina photos.
+
+## Shared code
 
 The shared code is in [`src/training.py`](../src/training.py): every run uses the same loading, augmentation, training loop and scores, and differs only in its `RUN` settings.
 

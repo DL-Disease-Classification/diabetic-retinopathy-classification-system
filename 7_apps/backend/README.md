@@ -20,8 +20,8 @@ From the repository's root folder (Windows PowerShell):
 ```powershell
 python -m venv .venv
 .venv\Scripts\activate
-pip install -r 7_web_app/backend/requirements.txt
-uvicorn app:app --app-dir 7_web_app/backend --reload
+pip install -r 7_apps/backend/requirements.txt
+uvicorn app:app --app-dir 7_apps/backend --reload
 ```
 
 On macOS or Linux, activate with `source .venv/bin/activate` instead.
@@ -47,7 +47,7 @@ curl -X POST http://localhost:8000/predict -F "image=@eye.jpg" -F "include_heatm
 ## Tests
 
 ```bash
-python -m pytest 7_web_app/backend
+python -m pytest 7_apps/backend
 ```
 
 They check every part of the contract: each field and its type, the errors (`no_image`, `not_an_image`, `image_too_large`), unusable photos, the heatmap switch, and that the same photo always gets the same answer.

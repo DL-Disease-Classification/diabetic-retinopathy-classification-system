@@ -1,4 +1,4 @@
-"""Checks that the mock service follows the /predict contract (v0.2). Run: python -m pytest 7_web_app/backend"""
+"""Checks that the mock service follows the /predict contract (v0.2). Run: python -m pytest 7_apps/backend"""
 import base64
 import io
 
