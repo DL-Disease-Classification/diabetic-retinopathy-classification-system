@@ -36,6 +36,7 @@ We write every important project decision here, **newest at the top**: what we d
 - **Consequences:**
   - The model service and Grad-CAM work with eight models: for Grad-CAM we average the heatmaps of the eight members. We still need to measure the time per photo in the model service.
   - The validation QWK of ENS-03 is a bit optimistic, since it is the best of 21 candidates; the test set gives the unbiased score.
+- **Test results (2026-12-18):** on the test set, ENS-03 reaches QWK 0.872 (95% interval 0.856 to 0.886), in line with validation; on Messidor-2, QWK 0.767 (0.732 to 0.798), with referable DR sensitivity 0.832 and specificity 0.911 (`5_evaluation/01_test_final_model.ipynb`).
 - **Evidence / links:** D-021, D-023; `4_modeling/05_final_combination.ipynb`; `4_modeling/experiments.md`.
 
 ## D-023: The final model is chosen by validation QWK; D-021 still tells which changes are real
