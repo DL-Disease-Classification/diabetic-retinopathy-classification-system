@@ -29,7 +29,7 @@ The model also **explains its prediction**: it highlights the regions of the ima
 | Data exploration & audit | `2_data_exploration/` | ✅ |
 | Data preparation | `3_data_preparation/` | ✅ |
 | Modeling | `4_modeling/` | ✅ final model chosen (ENS-03) |
-| Evaluation | `5_evaluation/` | ⬜ next |
+| Evaluation | `5_evaluation/` | 🟡 test set and Messidor-2 done; error analysis next |
 | Explainability | `6_explainability/` | ⬜ |
 | Web and mobile apps | `7_apps/` | 🟡 API contract and a mock model service done; apps in progress |
 | Final report & presentation | `8_final_presentation/` | ⬜ |
@@ -52,6 +52,12 @@ The model also **explains its prediction**: it highlights the regions of the ima
 - Two weak points show up in every run: **Mild** is the hardest grade (ENS-03 finds 22% of Mild eyes), and **EyePACS** photos are the hardest source (QWK 0.80, against 0.91 to 0.92 for APTOS and DDR).
 - Every run, with what it changed and what we learned, is in [`4_modeling/experiments.md`](4_modeling/experiments.md).
 
+### Testing
+
+- On our **test set**, ENS-03 reaches a QWK of **0.872** (95% interval 0.856 to 0.886), in line with validation. Choosing the model on validation did not make our results look better than they are.
+- On **Messidor-2**, from other hospitals and graded by a panel of retina specialists, the QWK is **0.767** (0.732 to 0.798). It is lower, as expected, but referable DR is still found well: sensitivity 0.832, specificity 0.911, AUC 0.956.
+- The dangerous mistake is rare: Severe or Proliferative eyes called No DR or Mild are 7 of 458 on the test set and 1 of 110 on Messidor-2.
+
 ## Results
 
 **Validation** (2,864 photos). We used these scores to compare the runs and to choose the final model, so they are slightly optimistic.
@@ -63,12 +69,14 @@ The model also **explains its prediction**: it highlights the regions of the ima
 
 ![QWK change of each candidate compared with the baseline, with 95% intervals](4_modeling/figures/fig01_qwk_change_vs_exp002.png)
 
-**Test.** The final model is tested once, on our untouched test set and on Messidor-2 (`5_evaluation/`).
+**Test.** We tested the final model once, on our untouched test set and on Messidor-2 ([`5_evaluation/01_test_final_model.ipynb`](5_evaluation/01_test_final_model.ipynb)).
 
-| Test set | QWK | Accuracy | Severe recall | Referable-DR AUC |
-|---|---|---|---|---|
-| Internal test (our clean split) | – | – | – | – |
-| External test (Messidor-2) | – | – | – | – |
+| Test set | Photos | QWK (95% interval) | Accuracy | Severe recall | Referable-DR sensitivity | Referable-DR specificity | Referable-DR AUC |
+|---|---|---|---|---|---|---|---|
+| Internal test (our clean split) | 2,861 | **0.872** (0.856 to 0.886) | 78.5% | 0.540 | 0.878 | 0.936 | 0.968 |
+| External test (Messidor-2) | 1,744 | **0.767** (0.732 to 0.798) | 73.7% | 0.387 | 0.832 | 0.911 | 0.956 |
+
+![Main scores with 95% intervals and recall by grade, on validation, the test set and Messidor-2](5_evaluation/figures/fig01_validation_test_messidor2.png)
 
 ## Repository structure
 

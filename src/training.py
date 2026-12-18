@@ -383,3 +383,27 @@ def paired_bootstrap(y, probs_a, probs_b, metric="QWK", n=2000, seed=42):
         diffs.append(score(idx, probs_b) - score(idx, probs_a))
     low, high = np.percentile(diffs, [2.5, 97.5])
     return {"difference": score(every, probs_b) - score(every, probs_a), "95% low": low, "95% high": high}
+
+def metric_intervals(y, probs, metrics=("QWK",), groups=None, n=2000, seed=42):
+    """95% intervals for scores of ``grading_metrics`` on one set of predictions.
+
+    The photos are resampled with replacement ``n`` times. With ``groups`` (one value per photo,
+    e.g. a patient or an exam), whole groups are resampled together, so both eyes of a patient
+    stay together and the interval is not too narrow. Returns a table with the observed value
+    and the 95% interval of each metric."""
+    y = np.asarray(y)
+    groups = np.arange(len(y)) if groups is None else np.asarray(groups)
+    _, inverse = np.unique(groups, return_inverse=True)
+    members = [np.flatnonzero(inverse == g) for g in range(inverse.max() + 1)]
+    rng = np.random.default_rng(seed)
+    observed = grading_metrics(y, probs)
+    samples = {m: [] for m in metrics}
+    for _ in range(n):
+        idx = np.concatenate([members[g] for g in rng.integers(0, len(members), len(members))])
+        s = grading_metrics(y[idx], probs[idx])
+        for m in metrics:
+            samples[m].append(s[m])
+    rows = {m: {"value": observed[m], "95% low": np.nanpercentile(samples[m], 2.5),
+                "95% high": np.nanpercentile(samples[m], 97.5)} for m in metrics}
+    return pd.DataFrame(rows).T
+
