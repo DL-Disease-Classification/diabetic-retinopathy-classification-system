@@ -37,6 +37,7 @@ We write every important project decision here, **newest at the top**: what we d
   - The model service and Grad-CAM work with eight models: for Grad-CAM we average the heatmaps of the eight members. We still need to measure the time per photo in the model service.
   - The validation QWK of ENS-03 is a bit optimistic, since it is the best of 21 candidates; the test set gives the unbiased score.
 - **Test results (2026-12-18):** on the test set, ENS-03 reaches QWK 0.872 (95% interval 0.856 to 0.886), in line with validation; on Messidor-2, QWK 0.767 (0.732 to 0.798), with referable DR sensitivity 0.832 and specificity 0.911 (`5_evaluation/01_test_final_model.ipynb`).
+- **Grad-CAM checks (2026-12-20):** the heatmap of ENS-03 (the average of its 8 members' Grad-CAM maps) keeps a median 93% of its heat inside the retina, and hiding its top 10% lowers the referable probability by 0.215 more than hiding the same region turned around (95% interval 0.187 to 0.247). The model randomisation check failed (median Spearman 0.55, limit 0.5). On a 2-core CPU, ENS-03 takes about 12 seconds per photo with its heatmap (`6_explainability/01_grad_cam.ipynb`).
 - **Evidence / links:** D-021, D-023; `4_modeling/05_final_combination.ipynb`; `4_modeling/experiments.md`.
 
 ## D-023: The final model is chosen by validation QWK; D-021 still tells which changes are real

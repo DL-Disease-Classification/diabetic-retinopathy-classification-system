@@ -30,7 +30,7 @@ The model also **explains its prediction**: it highlights the regions of the ima
 | Data preparation | `3_data_preparation/` | ✅ |
 | Modeling | `4_modeling/` | ✅ final model chosen (ENS-03) |
 | Evaluation | `5_evaluation/` | 🟡 test set and Messidor-2 done; error analysis next |
-| Explainability | `6_explainability/` | ⬜ |
+| Explainability | `6_explainability/` | 🟡 Grad-CAM heatmaps and checks done; error analysis next |
 | Web and mobile apps | `7_apps/` | 🟡 API contract and a mock model service done; apps in progress |
 | Final report & presentation | `8_final_presentation/` | ⬜ |
 
@@ -57,6 +57,11 @@ The model also **explains its prediction**: it highlights the regions of the ima
 - On our **test set**, ENS-03 reaches a QWK of **0.872** (95% interval 0.856 to 0.886), in line with validation. Choosing the model on validation did not make our results look better than they are.
 - On **Messidor-2**, from other hospitals and graded by a panel of retina specialists, the QWK is **0.767** (0.732 to 0.798). It is lower, as expected, but referable DR is still found well: sensitivity 0.832, specificity 0.911, AUC 0.956.
 - The dangerous mistake is rare: Severe or Proliferative eyes called No DR or Mild are 7 of 458 on the test set and 1 of 110 on Messidor-2.
+
+### Explanations
+
+- ENS-03's Grad-CAM heatmaps keep 93% of their heat on the retina (median), and hiding the highlighted region lowers the referable probability about 10 times more than hiding the same area elsewhere ([`6_explainability/01_grad_cam.ipynb`](6_explainability/01_grad_cam.ipynb)).
+- One sanity check failed: when the models' last layers are reset to random weights, the heatmaps change less than we required (median correlation 0.55, limit 0.5). So we present the heatmaps as areas that influenced the result, not as exact lesions.
 
 ## Results
 
