@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/auth_layout.dart';
 import '../widgets/auth_widgets.dart';
-import '../widgets/common.dart';
 import 'login_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -75,37 +75,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    return Scaffold(
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+    return AuthPage(
+      children: [
+        AuthTitle(title: s.t('create_account_title'), subtitle: s.t('create_account_sub')),
+
+        GoogleButton(
+          label: s.t('continue_google'),
+          onPressed: loading ? null : () => _run(AuthService.signInWithGoogle),
+        ),
+        const OrDivider(),
+
+        AutofillGroup(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Align(alignment: AlignmentDirectional.centerStart, child: BackSquareButton()),
-              const SizedBox(height: 28),
-              Text(s.t('create_account_title'),
-                  style: const TextStyle(fontSize: AppText.display, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              Text(s.t('create_account_sub'),
-                  style: const TextStyle(fontSize: AppText.bodyLarge, color: AppColors.muted)),
-              const SizedBox(height: 28),
-
-              GoogleButton(
-                label: s.t('continue_google'),
-                onPressed: loading ? null : () => _run(AuthService.signInWithGoogle),
-              ),
-              const OrDivider(),
-
-              AutofillGroup(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
               FieldLabel(s.t('name')),
               TextField(
                 controller: nameCtrl,
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.name],
+                decoration: const InputDecoration(prefixIcon: Icon(Icons.person_outline)),
               ),
               const SizedBox(height: 16),
               FieldLabel(s.t('email')),
@@ -115,7 +104,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 textInputAction: TextInputAction.next,
                 textDirection: TextDirection.ltr,
                 autofillHints: const [AutofillHints.email, AutofillHints.username],
-                decoration: const InputDecoration(hintText: 'name@example.com'),
+                decoration: const InputDecoration(
+                    hintText: 'name@example.com', prefixIcon: Icon(Icons.mail_outline)),
               ),
               const SizedBox(height: 16),
               FieldLabel(s.t('password')),
@@ -126,6 +116,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.newPassword],
                 decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
                     icon: Icon(hidePass ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                     onPressed: () => setState(() => hidePass = !hidePass),
@@ -139,35 +130,33 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 obscureText: hidePass,
                 textDirection: TextDirection.ltr,
                 autofillHints: const [AutofillHints.newPassword],
+                decoration: const InputDecoration(prefixIcon: Icon(Icons.lock_outline)),
                 onSubmitted: (_) => _register(),
-              ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              if (errorKey != null) ...[
-                ErrorBox(text: s.t(errorKey!)),
-                const SizedBox(height: 12),
-              ],
-              LoadingButton(label: s.t('create_account'), loading: loading, onPressed: _register),
-              const SizedBox(height: 20),
-              Wrap(
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(s.t('have_account_login'), style: const TextStyle(color: AppColors.muted)),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pushReplacement(
-                        MaterialPageRoute(builder: (_) => const LoginScreen())),
-                    child: Text(s.t('sign_in')),
-                  ),
-                ],
               ),
             ],
           ),
         ),
-      ),
+        const SizedBox(height: 20),
+
+        if (errorKey != null) ...[
+          ErrorBox(text: s.t(errorKey!)),
+          const SizedBox(height: 12),
+        ],
+        LoadingButton(label: s.t('create_account'), loading: loading, onPressed: _register),
+        const SizedBox(height: 20),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(s.t('have_account_login'), style: const TextStyle(color: AppColors.muted)),
+            TextButton(
+              onPressed: () => Navigator.of(context).pushReplacement(
+                  MaterialPageRoute(builder: (_) => const LoginScreen())),
+              child: Text(s.t('sign_in')),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

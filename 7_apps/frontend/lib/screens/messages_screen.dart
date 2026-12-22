@@ -56,6 +56,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(s.t('delete_message')),
+        content: Text(s.t('delete_message_body')),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -68,7 +69,14 @@ class _MessagesScreenState extends State<MessagesScreen> {
         ],
       ),
     );
-    if (ok == true) await MessageService.delete(widget.patientId, m.id);
+    if (ok != true) return;
+    try {
+      await MessageService.delete(widget.patientId, m.id);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(s.t('delete_message_failed'))));
+    }
   }
 
   @override
@@ -131,7 +139,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                       final m = list[i];
                       return MessageCard(
                         message: m,
-                        onDelete: widget.isDoctor && m.doctorId == myUid
+                        onDelete: widget.isDoctor && m.doctorId == myUid && !m.deleted
                             ? () => _delete(m)
                             : null,
                       );
@@ -177,6 +185,25 @@ class _MessagesScreenState extends State<MessagesScreen> {
       );
 }
 
+/// Shown in place of the text of a message the doctor deleted.
+class _DeletedText extends StatelessWidget {
+  const _DeletedText();
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.block, size: 18, color: AppColors.muted),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(S.of(context).t('message_deleted'),
+                style: const TextStyle(
+                    fontSize: AppText.body, height: 1.5, color: AppColors.muted)),
+          ),
+        ],
+      );
+}
+
 /// One message: text, doctor's name, date. Unread ones get a colored edge.
 class MessageCard extends StatelessWidget {
   final DoctorMessage message;
@@ -190,10 +217,10 @@ class MessageCard extends StatelessWidget {
     final s = S.of(context);
     final m = message;
     return Material(
-      color: m.read ? Colors.white : AppColors.primarySoft,
+      color: m.unread ? AppColors.primarySoft : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: m.read ? AppColors.border : const Color(0xFFBFDCE6)),
+        side: BorderSide(color: m.unread ? const Color(0xFFBFDCE6) : AppColors.border),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -212,10 +239,13 @@ class MessageCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(m.text,
-                        maxLines: maxLines,
-                        overflow: maxLines == null ? null : TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: AppText.body, height: 1.5)),
+                    if (m.deleted)
+                      const _DeletedText()
+                    else
+                      Text(m.text,
+                          maxLines: maxLines,
+                          overflow: maxLines == null ? null : TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: AppText.body, height: 1.5)),
                     const SizedBox(height: 6),
                     Text(
                       '${s.t('by_doctor').replaceAll('{name}', m.doctorName)} · '
@@ -264,7 +294,7 @@ class _Thread {
   _Thread(this.doctorId, this.doctorName, this.messages);
 
   DoctorMessage get latest => messages.first;
-  int get unread => messages.where((m) => !m.read).length;
+  int get unread => messages.where((m) => m.unread).length;
 }
 
 class _Inbox extends StatelessWidget {
@@ -409,7 +439,7 @@ class _ThreadTile extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(t.latest.text,
+                          child: Text(t.latest.deleted ? s.t('message_deleted') : t.latest.text,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -583,7 +613,10 @@ class _Bubble extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(m.text, style: const TextStyle(fontSize: AppText.body, height: 1.5)),
+              if (m.deleted)
+                const _DeletedText()
+              else
+                Text(m.text, style: const TextStyle(fontSize: AppText.body, height: 1.5)),
               const SizedBox(height: 4),
               Text(
                 '${m.createdAt.hour.toString().padLeft(2, '0')}:'

@@ -69,6 +69,34 @@ class _ProtectAccountScreenState extends State<ProtectAccountScreen> {
               ],
             ),
             const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF4E5),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.warning_amber_rounded, color: Color(0xFF8A5300)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(s.t('protect_warn_title'),
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w700, color: Color(0xFF8A5300))),
+                        const SizedBox(height: 4),
+                        Text(s.t('protect_warn'),
+                            style: const TextStyle(fontSize: AppText.body, height: 1.45)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
             Text(s.t('protect_body'),
                 style: const TextStyle(fontSize: AppText.bodyLarge, height: 1.5, color: AppColors.muted)),
             const SizedBox(height: 24),

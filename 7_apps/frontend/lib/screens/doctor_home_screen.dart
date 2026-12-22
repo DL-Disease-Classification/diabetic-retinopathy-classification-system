@@ -13,6 +13,7 @@ import '../theme/app_theme.dart';
 import '../widgets/account_widgets.dart';
 import '../widgets/app_frame.dart';
 import '../widgets/common.dart';
+import '../widgets/send_invite.dart';
 import 'doctor_account_screen.dart';
 import 'patient_detail_screen.dart';
 
@@ -562,19 +563,26 @@ class _AddPatientSheetState extends State<AddPatientSheet> {
       ];
 
   List<Widget> _inviteResult(S s) => [
-        InviteCodeCard(code: createdInvite!),
+        InviteCodeCard(
+          code: createdInvite!,
+          patientName: nameCtrl.text.trim(),
+          loadPhone: () async => phoneCtrl.text,
+        ),
         const SizedBox(height: 20),
-        ElevatedButton(
+        OutlinedButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text(s.t('done')),
         ),
       ];
 }
 
-/// Big invite code with a copy button + explanation.
+/// Big invite code with a copy button, a send button and an explanation.
 class InviteCodeCard extends StatelessWidget {
   final String code;
-  const InviteCodeCard({super.key, required this.code});
+  final String patientName;
+  final Future<String> Function() loadPhone;
+  const InviteCodeCard(
+      {super.key, required this.code, required this.patientName, required this.loadPhone});
 
   @override
   Widget build(BuildContext context) {
@@ -596,6 +604,8 @@ class InviteCodeCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(s.t('invite_hint'),
               style: const TextStyle(fontSize: AppText.body, height: 1.4, color: Color(0xFF3C5361))),
+          const SizedBox(height: 14),
+          SendInviteButton(code: code, patientName: patientName, loadPhone: loadPhone),
         ],
       ),
     );

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -220,7 +222,7 @@ class ScanTile extends StatelessWidget {
   }
 }
 
-/// Simple drawing of a retina (used on Welcome and Analyzing screens).
+/// Simple drawing of a retina (used on the pages before signing in).
 class FundusIllustration extends StatelessWidget {
   final double size;
   const FundusIllustration({super.key, this.size = 180});
@@ -231,44 +233,96 @@ class FundusIllustration extends StatelessWidget {
   }
 }
 
+/// A retina seen through an eye camera. Drawn on a 200 x 200 grid and scaled.
+/// Made for a dark background (the marks around it are white).
 class _FundusPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final k = size.width / 180;
-    canvas.scale(k);
-    const c = Offset(90, 90);
-    canvas.drawCircle(c, 86, Paint()..color = AppColors.fundus);
-    canvas.drawCircle(
-        c,
-        86,
-        Paint()
-          ..color = const Color(0xFFC9764A)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 4);
-    canvas.drawCircle(const Offset(62, 88), 16, Paint()..color = const Color(0xFFF8DDB0));
+    canvas.scale(size.width / 200);
+    const c = Offset(100, 100);
+    const r = 80.0;
+    final disk = Rect.fromCircle(center: c, radius: r);
 
-    final vessel = Paint()
-      ..color = const Color(0xFFA9432A)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..strokeCap = StrokeCap.round;
-    final paths = [
-      [62.0, 80.0, 90.0, 60.0, 120.0, 50.0, 160.0, 52.0],
-      [62.0, 82.0, 95.0, 40.0, 120.0, 30.0, 140.0, 22.0],
-      [62.0, 96.0, 92.0, 116.0, 124.0, 126.0, 160.0, 124.0],
-      [62.0, 94.0, 96.0, 136.0, 116.0, 150.0, 138.0, 160.0],
-      [60.0, 88.0, 40.0, 70.0, 30.0, 60.0, 18.0, 62.0],
-      [60.0, 90.0, 40.0, 108.0, 30.0, 118.0, 20.0, 120.0],
-    ];
-    for (final p in paths) {
-      canvas.drawPath(
-        Path()
-          ..moveTo(p[0], p[1])
-          ..cubicTo(p[2], p[3], p[4], p[5], p[6], p[7]),
-        vessel,
+    // Camera marks around the retina, a longer one every 45 degrees
+    for (var i = 0; i < 72; i++) {
+      final a = i * math.pi / 36;
+      final long = i % 9 == 0;
+      final dir = Offset(math.cos(a), math.sin(a));
+      canvas.drawLine(
+        c + dir * (long ? 89 : 93),
+        c + dir * 97,
+        Paint()
+          ..color = long ? const Color(0xCCFFFFFF) : const Color(0x59FFFFFF)
+          ..strokeWidth = long ? 1.6 : 0.9
+          ..strokeCap = StrokeCap.round,
       );
     }
-    canvas.drawCircle(const Offset(118, 92), 7, Paint()..color = const Color(0xFFC25E3A));
+
+    canvas.save();
+    canvas.clipPath(Path()..addOval(disk));
+    canvas.drawRect(
+      disk,
+      Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(-0.15, -0.1),
+          radius: 0.62,
+          colors: [Color(0xFFF6B889), Color(0xFFE58B5C), Color(0xFFBF5B36), Color(0xFF8A3621)],
+          stops: [0, 0.4, 0.8, 1],
+        ).createShader(disk),
+    );
+
+    // Macula: the darker spot used for sharp sight
+    final macula = Rect.fromCircle(center: const Offset(128, 101), radius: 20);
+    canvas.drawOval(
+      macula,
+      Paint()
+        ..shader = const RadialGradient(
+          colors: [Color(0xB37A2C18), Color(0x007A2C18)],
+        ).createShader(macula),
+    );
+
+    // Vessels: x, y of the start, two control points and the end, then width
+    const vessels = [
+      [66.0, 96.0, 72.0, 60.0, 108.0, 46.0, 150.0, 62.0, 3.4],
+      [66.0, 101.0, 74.0, 136.0, 106.0, 150.0, 152.0, 132.0, 3.4],
+      [86.0, 64.0, 92.0, 48.0, 104.0, 36.0, 118.0, 26.0, 2.0],
+      [114.0, 55.5, 126.0, 46.0, 138.0, 44.0, 156.0, 46.0, 1.8],
+      [114.0, 55.5, 122.0, 66.0, 128.0, 70.0, 138.0, 76.0, 1.4],
+      [86.0, 132.0, 90.0, 146.0, 100.0, 160.0, 114.0, 172.0, 2.0],
+      [114.0, 140.0, 128.0, 148.0, 140.0, 152.0, 158.0, 150.0, 1.8],
+      [114.0, 140.0, 120.0, 130.0, 127.0, 126.0, 136.0, 122.0, 1.4],
+      [64.0, 96.0, 58.0, 74.0, 46.0, 60.0, 34.0, 52.0, 2.4],
+      [64.0, 102.0, 56.0, 124.0, 46.0, 138.0, 36.0, 148.0, 2.4],
+      [62.0, 99.0, 48.0, 96.0, 38.0, 97.0, 20.0, 104.0, 1.6],
+      [150.0, 62.0, 160.0, 66.0, 168.0, 74.0, 176.0, 84.0, 1.8],
+      [152.0, 132.0, 162.0, 127.0, 168.0, 120.0, 176.0, 110.0, 1.8],
+    ];
+    for (final v in vessels) {
+      canvas.drawPath(
+        Path()
+          ..moveTo(v[0], v[1])
+          ..cubicTo(v[2], v[3], v[4], v[5], v[6], v[7]),
+        Paint()
+          ..color = const Color(0xFF9A3322)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = v[8]
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+
+    // Optic disc: the bright spot the vessels come out of
+    canvas.drawCircle(const Offset(65, 99), 13, Paint()..color = const Color(0xFFF9D9A0));
+    canvas.drawCircle(const Offset(66, 99), 6, Paint()..color = const Color(0xFFFFF3D6));
+    canvas.restore();
+
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..color = const Color(0x40FFFFFF)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
   }
 
   @override

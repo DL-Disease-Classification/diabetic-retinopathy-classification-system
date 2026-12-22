@@ -36,7 +36,7 @@ class AppState extends ChangeNotifier {
 
   bool get isArabic => locale.languageCode == 'ar';
   ScanResult? get latest => scans.isEmpty ? null : scans.first;
-  int get unreadMessages => messages.where((m) => !m.read).length;
+  int get unreadMessages => messages.where((m) => m.unread).length;
 
   /// Call once in main() after Firebase.initializeApp().
   /// Starts listening to the user's scans on sign-in, clears them on sign-out.

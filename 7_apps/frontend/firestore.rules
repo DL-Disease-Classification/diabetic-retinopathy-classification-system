@@ -160,6 +160,13 @@ service cloud.firestore {
         // the patient can only mark a message as read
         allow update: if signedIn() && ownsProfile(pid)
                       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+        // the doctor who wrote it can only take it back: the text is wiped
+        // and it stays marked as deleted. The text can't be edited.
+        allow update: if signedIn() && resource.data.doctorId == request.auth.uid
+                      && request.resource.data.text == ''
+                      && request.resource.data.deleted == true
+                      && request.resource.data.diff(resource.data).affectedKeys()
+                           .hasOnly(['text', 'deleted', 'deletedAt']);
         // the doctor who wrote it, or the patient while moving messages
         allow delete: if signedIn() && (resource.data.doctorId == request.auth.uid || ownsProfile(pid));
       }

@@ -62,6 +62,11 @@ class LinkService {
   /// (digits only, Arabic digits converted, last 9 digits) so the same number
   /// always compares equal however it was typed.
   static String phoneKey(String raw) {
+    final d = _digits(raw);
+    return d.length > 9 ? d.substring(d.length - 9) : d;
+  }
+
+  static String _digits(String raw) {
     const arabic = '٠١٢٣٤٥٦٧٨٩';
     const persian = '۰۱۲۳۴۵۶۷۸۹';
     final b = StringBuffer();
@@ -75,8 +80,16 @@ class LinkService {
         b.write(ch);
       }
     }
-    final d = b.toString();
-    return d.length > 9 ? d.substring(d.length - 9) : d;
+    return b.toString();
+  }
+
+  /// The country code if it was typed with the number ('+970...', '00970...'),
+  /// or null for a local number ('059...').
+  static String? countryCode(String raw) {
+    final d = _digits(raw).replaceFirst(RegExp('^00'), '');
+    if (d.length <= 10) return null;
+    if (d.startsWith('970') || d.startsWith('972')) return d.substring(0, 3);
+    return d.substring(0, d.length - 9);
   }
 
   static bool isValidPhone(String raw) => phoneKey(raw).length == 9;
@@ -398,8 +411,17 @@ class LinkService {
     if (!link.hasAccount) {
       final profile = _db.collection('patients').doc(pid);
       final batch = _db.batch();
-      for (final sub in ['scans', 'messages', 'teamNotes', 'privateNotes']) {
-        for (final d in (await profile.collection(sub).get()).docs) {
+      // Messages and private notes can only be read by the doctor who wrote
+      // them, so the query must ask for this doctor's only, or it's refused.
+      // (Nobody else can write in a file that has no owner yet.)
+      final parts = <Query<Map<String, dynamic>>>[
+        profile.collection('scans'),
+        profile.collection('teamNotes'),
+        profile.collection('messages').where('doctorId', isEqualTo: _uid),
+        profile.collection('privateNotes').where('doctorId', isEqualTo: _uid),
+      ];
+      for (final part in parts) {
+        for (final d in (await part.get()).docs) {
           batch.delete(d.reference);
         }
       }
@@ -436,6 +458,10 @@ class LinkService {
 
   /// Way 2: the patient has no account. Returns the invite code to give them.
   /// [phone] is required: the patient must type the same number to claim it.
+  /// The phone number of a patient this doctor made a file for.
+  static Future<String> patientPhone(String pid) async =>
+      ((await _db.collection('patients').doc(pid).get()).data()?['phone'] as String?) ?? '';
+
   static Future<String> createProfile({
     required String name,
     required String phone,

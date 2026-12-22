@@ -359,18 +359,18 @@ Future<void> confirmSignOut(BuildContext context) async {
   final choice = await showDialog<String>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      icon: const Icon(Icons.shield_outlined, color: Color(0xFF8A5300), size: 32),
+      icon: const Icon(Icons.warning_amber_rounded, color: Color(0xFF8A5300), size: 32),
       title: Text(s.t('guest_logout_title')),
       content: Text(s.t('guest_logout_body')),
       actionsAlignment: MainAxisAlignment.center,
       actionsOverflowDirection: VerticalDirection.down,
       actions: [
-        // Main choice: protect the account
+        // Main choice: finish creating the account
         SizedBox(
           width: double.infinity,
           child: ElevatedButton.icon(
             onPressed: () => Navigator.of(dialogContext).pop('protect'),
-            icon: const Icon(Icons.shield_outlined, size: 18),
+            icon: const Icon(Icons.how_to_reg_outlined, size: 18),
             label: Text(s.t('protect_title')),
           ),
         ),

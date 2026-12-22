@@ -5,7 +5,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 /// Private: each doctor sees only their own messages; the patient sees all.
 ///
 /// Layout: patients/{pid}/messages/{id} =
-///   { text, doctorId, doctorName, createdAt, read }
+///   { text, doctorId, doctorName, createdAt, read,
+///     deleted, deletedAt }  <- only on a message the doctor took back
 class MessageService {
   static final _db = FirebaseFirestore.instance;
 
@@ -49,7 +50,13 @@ class MessageService {
     await batch.commit();
   }
 
-  static Future<void> delete(String pid, String id) => _messages(pid).doc(id).delete();
+  /// Doctor takes a message back. Its text is wiped for good, but the message
+  /// stays in the conversation marked as deleted, so the patient knows.
+  static Future<void> delete(String pid, String id) => _messages(pid).doc(id).update({
+        'text': '',
+        'deleted': true,
+        'deletedAt': FieldValue.serverTimestamp(),
+      });
 }
 
 class DoctorMessage {
@@ -59,6 +66,7 @@ class DoctorMessage {
   final String doctorName;
   final DateTime createdAt;
   final bool read;
+  final bool deleted;
 
   const DoctorMessage({
     required this.id,
@@ -67,7 +75,11 @@ class DoctorMessage {
     required this.doctorName,
     required this.createdAt,
     required this.read,
+    this.deleted = false,
   });
+
+  /// Still needs the patient's attention (a deleted message doesn't).
+  bool get unread => !read && !deleted;
 
   factory DoctorMessage.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data() ?? {};
@@ -79,6 +91,7 @@ class DoctorMessage {
       // null for a moment while a just-sent message waits for the server time
       createdAt: (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       read: d['read'] == true,
+      deleted: d['deleted'] == true,
     );
   }
 }

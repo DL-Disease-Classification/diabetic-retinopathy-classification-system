@@ -5,8 +5,8 @@ import 'package:flutter/services.dart';
 import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/auth_layout.dart';
 import '../widgets/auth_widgets.dart';
-import '../widgets/common.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -79,99 +79,86 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    return Scaffold(
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+    return AuthPage(
+      children: [
+        AuthTitle(title: s.t('welcome_back'), subtitle: s.t('sign_in_sub')),
+
+        // Google first — the easiest option for most users
+        GoogleButton(
+          label: s.t('continue_google'),
+          onPressed: loading ? null : () => _run(AuthService.signInWithGoogle),
+        ),
+        const OrDivider(),
+
+        // The phone's / browser's password manager can fill these in
+        AutofillGroup(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Align(alignment: AlignmentDirectional.centerStart, child: BackSquareButton()),
-              const SizedBox(height: 28),
-              Text(s.t('welcome_back'),
-                  style: const TextStyle(fontSize: AppText.display, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              Text(s.t('sign_in_sub'),
-                  style: const TextStyle(fontSize: AppText.bodyLarge, color: AppColors.muted)),
-              const SizedBox(height: 28),
-
-              // Google first — the easiest option for most users
-              GoogleButton(
-                label: s.t('continue_google'),
-                onPressed: loading ? null : () => _run(AuthService.signInWithGoogle),
+              FieldLabel(s.t('email')),
+              TextField(
+                controller: emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                textDirection: TextDirection.ltr,
+                autofillHints: const [AutofillHints.email, AutofillHints.username],
+                decoration: const InputDecoration(
+                    hintText: 'name@example.com', prefixIcon: Icon(Icons.mail_outline)),
               ),
-              const OrDivider(),
-
-              // The phone's / browser's password manager can fill these in
-              AutofillGroup(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    FieldLabel(s.t('email')),
-                    TextField(
-                      controller: emailCtrl,
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                      textDirection: TextDirection.ltr,
-                      autofillHints: const [AutofillHints.email, AutofillHints.username],
-                      decoration: const InputDecoration(hintText: 'name@example.com'),
-                    ),
-                    const SizedBox(height: 16),
-                    FieldLabel(s.t('password')),
-                    TextField(
-                      controller: passCtrl,
-                      obscureText: hidePass,
-                      textDirection: TextDirection.ltr,
-                      autofillHints: const [AutofillHints.password],
-                      onSubmitted: (_) => _emailLogin(),
-                      decoration: InputDecoration(
-                        hintText: '••••••••',
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                              hidePass ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                          onPressed: () => setState(() => hidePass = !hidePass),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (kIsWeb)
-                CheckboxListTile(
-                  value: remember,
-                  onChanged: loading ? null : (v) => setState(() => remember = v ?? false),
-                  title: Text(s.t('remember_me')),
-                  subtitle: Text(s.t('remember_me_hint'),
-                      style: const TextStyle(fontSize: AppText.small, color: AppColors.muted)),
-                  controlAffinity: ListTileControlAffinity.leading,
-                  contentPadding: EdgeInsets.zero,
-                ),
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: TextButton(onPressed: loading ? null : _forgot, child: Text(s.t('forgot_password'))),
-              ),
-
-              if (errorKey != null) ErrorBox(text: s.t(errorKey!)),
-              const SizedBox(height: 12),
-
-              LoadingButton(label: s.t('sign_in'), loading: loading, onPressed: _emailLogin),
-              const SizedBox(height: 24),
-              Wrap(
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(s.t('new_here'), style: const TextStyle(color: AppColors.muted)),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pushReplacement(
-                        MaterialPageRoute(builder: (_) => const RegisterScreen())),
-                    child: Text(s.t('create_account')),
+              const SizedBox(height: 16),
+              FieldLabel(s.t('password')),
+              TextField(
+                controller: passCtrl,
+                obscureText: hidePass,
+                textDirection: TextDirection.ltr,
+                autofillHints: const [AutofillHints.password],
+                onSubmitted: (_) => _emailLogin(),
+                decoration: InputDecoration(
+                  hintText: '••••••••',
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                        hidePass ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                    onPressed: () => setState(() => hidePass = !hidePass),
                   ),
-                ],
+                ),
               ),
             ],
           ),
         ),
-      ),
+        if (kIsWeb)
+          CheckboxListTile(
+            value: remember,
+            onChanged: loading ? null : (v) => setState(() => remember = v ?? false),
+            title: Text(s.t('remember_me')),
+            subtitle: Text(s.t('remember_me_hint'),
+                style: const TextStyle(fontSize: AppText.small, color: AppColors.muted)),
+            controlAffinity: ListTileControlAffinity.leading,
+            contentPadding: EdgeInsets.zero,
+          ),
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: TextButton(onPressed: loading ? null : _forgot, child: Text(s.t('forgot_password'))),
+        ),
+
+        if (errorKey != null) ErrorBox(text: s.t(errorKey!)),
+        const SizedBox(height: 12),
+
+        LoadingButton(label: s.t('sign_in'), loading: loading, onPressed: _emailLogin),
+        const SizedBox(height: 24),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(s.t('new_here'), style: const TextStyle(color: AppColors.muted)),
+            TextButton(
+              onPressed: () => Navigator.of(context).pushReplacement(
+                  MaterialPageRoute(builder: (_) => const RegisterScreen())),
+              child: Text(s.t('create_account')),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

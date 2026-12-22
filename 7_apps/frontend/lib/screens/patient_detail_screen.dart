@@ -131,7 +131,11 @@ class PatientDetailScreen extends StatelessWidget {
             PrivateNotesSection(patientId: link.patientId),
             const SizedBox(height: 20),
             if (!link.hasAccount && link.inviteCode != null) ...[
-              InviteCodeCard(code: link.inviteCode!),
+              InviteCodeCard(
+                code: link.inviteCode!,
+                patientName: link.name,
+                loadPhone: () => LinkService.patientPhone(link.patientId),
+              ),
               const SizedBox(height: 20),
             ],
             Text(s.t('patient_scans'),

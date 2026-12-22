@@ -51,7 +51,7 @@ class HomeScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-              // Guest account (invite code, no email): suggest protecting it
+              // Guest account (invite code, no email): warn and suggest finishing it
               if (AuthService.isGuest) ...[
                 Material(
                   color: const Color(0xFFFFF4E5),
@@ -64,7 +64,7 @@ class HomeScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(14),
                       child: Row(
                         children: [
-                          const Icon(Icons.shield_outlined, color: Color(0xFF8A5300)),
+                          const Icon(Icons.warning_amber_rounded, color: Color(0xFF8A5300)),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
@@ -79,6 +79,10 @@ class HomeScreen extends StatelessWidget {
                               ],
                             ),
                           ),
+                          const SizedBox(width: 8),
+                          // Flips by itself in Arabic
+                          const Icon(Icons.arrow_forward_ios_rounded,
+                              size: 16, color: Color(0xFF8A5300)),
                         ],
                       ),
                     ),
@@ -94,7 +98,7 @@ class HomeScreen extends StatelessWidget {
                         color: AppColors.muted)),
                 const SizedBox(height: 8),
                 Builder(builder: (context) {
-                  final m = state.messages.firstWhere((m) => !m.read);
+                  final m = state.messages.firstWhere((m) => m.unread);
                   // Opens that doctor's conversation directly
                   return MessageCard(
                     message: m,
