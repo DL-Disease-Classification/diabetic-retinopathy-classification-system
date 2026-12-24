@@ -31,7 +31,7 @@ The model also **explains its prediction**: it highlights the regions of the ima
 | Modeling | `4_modeling/` | ✅ final model chosen (ENS-03) |
 | Evaluation | `5_evaluation/` | 🟡 test set and Messidor-2 done; error analysis next |
 | Explainability | `6_explainability/` | 🟡 Grad-CAM heatmaps and checks done; error analysis next |
-| Web and mobile apps | `7_apps/` | 🟡 API contract and a mock model service done; apps in progress |
+| Web and mobile apps | `7_apps/` | 🟡 API contract, a mock service and the real model service (ENS-03) done; photo quality check and apps in progress |
 | Final report & presentation | `8_final_presentation/` | ⬜ |
 
 ⬜ not started · 🟡 in progress · ✅ done

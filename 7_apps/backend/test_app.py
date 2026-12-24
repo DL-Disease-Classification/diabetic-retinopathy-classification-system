@@ -1,4 +1,5 @@
-"""Checks that the mock service follows the /predict contract (v0.2). Run: python -m pytest 7_apps/backend"""
+"""Checks that the mock service follows the /predict contract (v0.3). Run: python -m pytest 7_apps/backend"""
+import asyncio
 import base64
 import io
 
@@ -6,7 +7,9 @@ import numpy as np
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
-from app import GRADE_NAMES, MODEL_VERSION, app
+from app import MODEL_VERSION, app
+from common import GRADE_NAMES, prepare_upload, read_photo
+from src.preprocess import prepare
 
 client = TestClient(app)
 FIELDS = ["request_id", "model_version", "image_usable", "quality_reason", "grade", "grade_name",
@@ -116,3 +119,85 @@ def test_gif_is_not_accepted():
 def test_image_too_large():
     r = post(b"\xff" * (10 * 1024 * 1024 + 1))
     assert r.status_code == 413 and r.json()["error"] == "image_too_large"
+
+
+def test_phone_jpeg_with_a_second_picture_inside():
+    photo = Image.open(io.BytesIO(fundus(1)))
+    buffer = io.BytesIO()
+    photo.save(buffer, format="MPO", save_all=True, append_images=[photo.resize((90, 70))])
+    assert Image.open(io.BytesIO(buffer.getvalue())).format == "MPO"
+    assert post(buffer.getvalue()).status_code == 200
+
+
+def test_turned_phone_photo_is_shown_upright():
+    # A photo with a mark at the top, saved lying on its side with the note "turn me" (EXIF)
+    photo = Image.open(io.BytesIO(fundus(1))).copy()
+    ImageDraw.Draw(photo).ellipse((400, 60, 500, 160), fill=(255, 255, 200))
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    plain, turned = io.BytesIO(), io.BytesIO()
+    photo.save(plain, format="PNG")
+    photo.transpose(Image.Transpose.ROTATE_90).save(turned, format="PNG", exif=exif)
+    a, b = (asyncio.run(read_photo(FakeUpload(f.getvalue())))[1] for f in (plain, turned))
+    assert a.size == b.size and np.array_equal(np.asarray(a), np.asarray(b))
+
+
+class FakeUpload:
+    def __init__(self, data):
+        self.data = data
+
+    async def read(self):
+        return self.data
+
+
+def test_screenshot_with_a_white_edge():
+    photo = Image.open(io.BytesIO(fundus(1)))
+    screenshot = Image.new("RGB", (photo.width + 45, photo.height + 30), "white")
+    screenshot.paste(photo, (30, 12))
+    assert not prepare(screenshot)[1]["fov_found"]
+    found, info = prepare_upload(screenshot)
+    assert info["fov_found"]
+    difference = np.abs(np.asarray(found).astype(int) - np.asarray(prepare(photo)[0])).mean()
+    assert difference < 2                         # the same retina, in the same place
+
+
+def test_a_photo_with_a_retina_is_prepared_as_in_training():
+    photo = Image.open(io.BytesIO(fundus(2)))
+    assert np.array_equal(np.asarray(prepare_upload(photo)[0]), np.asarray(prepare(photo)[0]))
+
+
+def test_white_page_is_not_a_retina():
+    buffer = io.BytesIO()
+    Image.new("RGB", (600, 600), "white").save(buffer, format="PNG")
+    assert post(buffer.getvalue()).json()["quality_reason"] == "not_a_retina"
+
+
+def test_image_sent_as_text():
+    r = client.post("/predict", data={"image": "eye.jpg"})
+    assert r.status_code == 400 and r.json()["error"] == "no_image"
+
+
+def test_broken_photo():
+    r = post(fundus(1)[:2000])
+    assert r.status_code == 400 and r.json()["error"] == "not_an_image"
+
+
+def test_photo_with_too_many_pixels(monkeypatch):
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 1000)
+    r = post(fundus(1))
+    assert r.status_code == 413 and r.json()["error"] == "image_too_large"
+
+
+def test_unknown_address_has_the_contracts_shape():
+    r = client.get("/nothing-here")
+    assert r.status_code == 404 and set(r.json()) == {"error", "message"}
+
+
+def test_browser_apps_can_read_unexpected_errors(monkeypatch):
+    def broken(*_):
+        raise RuntimeError("a private detail")
+    monkeypatch.setattr("app.prepare_upload", broken)
+    r = client.post("/predict", files={"image": ("eye.jpg", fundus(1), "image/jpeg")},
+                    headers={"Origin": "http://localhost:5000"})
+    assert r.status_code == 500 and r.json()["error"] == "internal_error"
+    assert "private" not in r.text and r.headers["access-control-allow-origin"] == "*"

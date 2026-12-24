@@ -4,16 +4,16 @@
 
 ## Model API contract
 
-[`api_contract.md`](api_contract.md) fixes what the apps send to the model service (`POST /predict` with one photo) and what comes back: the grade, the confidence for each grade, whether to refer, and the explanation heatmap. The apps are built against a mock service that follows it, before the real model is ready. Changes are agreed by the whole team and raise its version.
+[`api_contract.md`](api_contract.md) fixes what the apps send to the model service (`POST /predict` with one photo) and what comes back: the grade, the confidence for each grade, whether to refer, and the explanation heatmap. A mock service with made-up answers and the real service both follow it, so the apps can be built against the mock and then use the real model without changes. Changes are agreed by the whole team and raise its version.
 
 ## Layout
 ```
 api_contract.md   what the apps send to the model service and what comes back
-backend/          the model service: for now a mock that follows the contract (see backend/README.md)
+backend/          the model service: the real one, and a mock with made-up answers (see backend/README.md)
 ```
 The web app and the mobile app are **one Flutter project**, built for both. For now it is developed in a separate, private repository; we may add it here later. The app talks to the model service only through the contract.
 
-The real model service will replace the mock in `backend/`, behind the same endpoints. Its weights will be loaded from outside the repository.
+The real model service runs our final model, ENS-03 (D-024). It downloads the trained networks from our private Kaggle model.
 Model weights are **never** committed here.
 
 ## Planned features (to agree with the supervisor)

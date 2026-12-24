@@ -1,64 +1,35 @@
-"""Mock of the DR model service, following the /predict contract (`7_apps/api_contract.md`, v0.2).
+"""Mock of the DR model service, following the /predict contract (`7_apps/api_contract.md`, v0.3).
 
-Every answer has exactly the shape the real model will return, but the grade, the confidences and
-the heatmap are made up. They are derived from a fingerprint of the photo, so the same photo always
-gets the same answer. The photo itself is prepared with the project's real preparation code
-(`src/preprocess.py`), so `image_png` is what the real model will see.
+Every answer has exactly the shape the real model returns (`service.py`), but the grade, the
+confidences and the heatmap are made up. They are derived from a fingerprint of the photo, so the
+same photo always gets the same answer. The photo itself is prepared with the project's real
+preparation code (`src/preprocess.py`), so `image_png` looks as in the real service.
 
 Run from the repository root:
     uvicorn app:app --app-dir 7_apps/backend --reload
 """
-import base64
 import hashlib
-import io
-import sys
 import time
-import uuid
-from pathlib import Path
 
 import numpy as np
-from fastapi import FastAPI, File, Form, Request, UploadFile
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from PIL import Image, UnidentifiedImageError
+from fastapi import File, Form, UploadFile
+from PIL import Image
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT))
-from src.preprocess import SIZE, circle_mask, prepare  # noqa: E402  (the same preparation as training)
+from common import (GRADE_NAMES, REFERABLE_FROM, make_app, new_answer, prepare_upload, read_photo,
+                    to_base64_png, wants)
+from src.preprocess import SIZE, circle_mask
 
-MODEL_VERSION = "mock-0.1"
-MAX_BYTES = 10 * 1024 * 1024                  # 10 MB (contract v0.2)
-GRADE_NAMES = ["No DR", "Mild", "Moderate", "Severe", "Proliferative"]
+MODEL_VERSION = "mock-0.2"
 GRADE_SHARES = [0.478, 0.099, 0.261, 0.055, 0.107]   # mock grades follow the dataset's real mix
-REFERABLE_FROM = 2                            # Moderate or worse: "See an eye doctor"
 UNUSABLE_SHARE = 0.10                         # share of photos answered as "too_blurry", to test that screen
 TOO_DARK = 20                                 # mean brightness (0-255) below which a photo is "too_dark"
 
-app = FastAPI(
+app = make_app(
     title="DR model service (mock)",
     version=MODEL_VERSION,
-    description="Follows the /predict contract v0.2. Answers are made up but correctly shaped; "
+    description="Follows the /predict contract v0.3. Answers are made up but correctly shaped; "
                 "the same photo always gets the same answer.",
 )
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
-
-
-class ServiceError(Exception):
-    """An error returned to the app as ``{"error": code, "message": text}``."""
-
-    def __init__(self, status, code, message):
-        super().__init__(message)
-        self.status, self.code, self.message = status, code, message
-
-
-@app.exception_handler(ServiceError)
-async def service_error(_: Request, exc: ServiceError):
-    return JSONResponse(status_code=exc.status, content={"error": exc.code, "message": exc.message})
-
-
-@app.exception_handler(Exception)
-async def internal_error(_: Request, exc: Exception):
-    return JSONResponse(status_code=500, content={"error": "internal_error", "message": str(exc)})
 
 
 @app.get("/health")
@@ -71,31 +42,11 @@ def health():
 async def predict(image: UploadFile | None = File(None), include_heatmap: str = Form("true")):
     """Grade one retina photo (made-up grade, real preparation)."""
     started = time.perf_counter()
-    if image is None:
-        raise ServiceError(400, "no_image", "The request has no 'image' field.")
-    data = await image.read()
-    if len(data) > MAX_BYTES:
-        raise ServiceError(413, "image_too_large", f"The file is larger than {MAX_BYTES // 2**20} MB.")
-    try:
-        photo = Image.open(io.BytesIO(data))
-        photo.load()
-    except (UnidentifiedImageError, OSError):
-        raise ServiceError(400, "not_an_image", "The file is not a JPEG or PNG image.")
-    if photo.format not in ("JPEG", "PNG"):
-        raise ServiceError(400, "not_an_image", "The file is not a JPEG or PNG image.")
-
+    data, photo = await read_photo(image)
     rng = np.random.default_rng(int(hashlib.sha256(data).hexdigest()[:16], 16))
-    prepared, info = prepare(photo)
-    reason = quality_reason(photo, info, rng)
-    answer = {
-        "request_id": uuid.uuid4().hex[:8],
-        "model_version": MODEL_VERSION,
-        "image_usable": reason is None,
-        "quality_reason": reason,
-        "grade": None, "grade_name": None, "probabilities": None, "referable": None,
-        "image_png": None, "heatmap_png": None,
-    }
-    if reason is None:
+    prepared, info = prepare_upload(photo)
+    answer = new_answer(MODEL_VERSION, quality_reason(photo, info, rng))
+    if answer["image_usable"]:
         grade = int(rng.choice(5, p=GRADE_SHARES))
         answer.update({
             "grade": grade,
@@ -107,11 +58,6 @@ async def predict(image: UploadFile | None = File(None), include_heatmap: str = 
         })
     answer["processing_ms"] = int((time.perf_counter() - started) * 1000)
     return answer
-
-
-def wants(value):
-    """Read a true/false form field leniently ("false", "0" and "no" mean no)."""
-    return str(value).strip().lower() not in ("false", "0", "no")
 
 
 def quality_reason(photo, info, rng):
@@ -156,10 +102,3 @@ def mock_heatmap(rng):
     rgba[..., 1] = (255 * (1 - heat)).astype(np.uint8)
     rgba[..., 3] = (200 * heat).astype(np.uint8)               # transparent where there is no heat
     return Image.fromarray(rgba, "RGBA")
-
-
-def to_base64_png(img):
-    """A PIL image as base64-encoded PNG text."""
-    buffer = io.BytesIO()
-    img.save(buffer, format="PNG")
-    return base64.b64encode(buffer.getvalue()).decode("ascii")

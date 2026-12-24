@@ -1,34 +1,86 @@
-# Model service (mock)
+# Model service
 
-A stand-in for the DR model service, so the web and mobile apps can be built and tested before the real model is ready. It follows the contract in [`../api_contract.md`](../api_contract.md) (v0.2) exactly: same endpoints, same fields, same errors. When the real model is ready, it replaces this mock behind the same endpoints, and the apps do not change.
+Grades one retina photo and explains the grade with a heatmap, for the web and mobile apps. There are two versions, with the same endpoints, fields and errors ([`../api_contract.md`](../api_contract.md), v0.3), so an app can switch between them without changes:
 
-## What the mock does
+| | Start it with | What it answers |
+|---|---|---|
+| **The real service** (`service.py`) | `service:app` | The grade and heatmap of ENS-03, our final model (D-024) |
+| **The mock** (`app.py`) | `app:app` | Made-up answers with the right shape, for building the apps without the model |
 
-| | Behaviour |
+`model_version` tells them apart: `ens-03-1.0` or `mock-0.2`.
+
+This is a research project, **not a medical device**.
+
+## Files
+
+| File | What it does |
 |---|---|
-| **The photo** | Prepared with the project's real preparation code (`src/preprocess.py`): cropped to the retina, made square, 512 × 512. `image_png` is what the real model will see. |
-| **Grade and confidences** | **Made up**, but always the same for the same photo (they come from a fingerprint of the file). Grades follow the dataset's real mix, from mostly No DR to rarely Severe. |
-| **Heatmap** | **Made up:** one to three warm spots inside the retina, as a transparent layer to lay over `image_png` with an opacity slider. It explains nothing. |
-| **Unusable photos** | About 1 photo in 10 comes back as `too_blurry`, so the retake screen can be tested. A very dark photo comes back as `too_dark`. An almost blank picture (no brighter region on a darker background) comes back as `not_a_retina`: use a plain black image to test that screen. |
-| **What the mock cannot do** | It cannot tell an eye photo from any other picture: an illustration or a selfie with a darker border is accepted and given a made-up grade. The real service will reject pictures that are not fundus photos with a separate check. |
-| **Version** | `model_version` is `mock-0.1`, so a result from the mock is never mistaken for a real one. |
+| `service.py` | The real service |
+| `ens03.py` | Loads the eight networks of ENS-03 and grades one photo |
+| `app.py` | The mock |
+| `common.py` | What both share: reading the photo and the errors |
+| `check_models.py` | Checks that this computer gives ENS-03's saved answers |
+| `time_models.py` | Measures the time per photo on this computer |
+| `test_app.py`, `test_service.py` | Tests of the mock and of the real service |
 
-## Run it
+## Run the real service
 
 From the repository's root folder (Windows PowerShell):
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\activate
+pip install -r 7_apps/backend/requirements-service.txt
+```
+
+The networks are in our private Kaggle model and are never kept in the repository. The first start downloads them (about 150 MB), which needs a Kaggle API token from an account that has access to the model. PowerShell asks for it and keeps it only until the window is closed:
+
+```powershell
+$env:KAGGLE_API_TOKEN = Read-Host "Kaggle API token"
+uvicorn service:app --app-dir 7_apps/backend
+```
+
+After that, the networks stay in `.cache\kagglehub` in the user's home folder, and later starts need neither the token nor the internet.
+
+The service is ready when its window says "ENS-03 is ready", or when **http://localhost:8000/health** says `"status": "ok"`. At **http://localhost:8000/docs**, `/predict` can be tried with any photo, without writing code.
+
+## What the real service does with a photo
+
+1. **Reads it** (JPEG or PNG, at most 10 MB) and turns it upright if the phone saved it turned.
+2. **Prepares it** as our training photos (`src/preprocess.py`): cropped to the retina, square, 512 × 512. If no retina is found, a plain light border, such as the white edge of a screenshot, is cut off first.
+3. **Grades it** with ENS-03: the average of 8 networks × 8 flipped and turned versions of the photo.
+4. **Makes the heatmap** for that grade (`src/explain.py`). It shows areas that influenced the result, not exact lesions (`6_explainability/README.md`).
+
+Photos are graded one at a time, in the order they arrive, and are not kept.
+
+**Limits for now**
+- A photo is refused (`not_a_retina`) only when no bright region on a dark background is found. Another picture with a dark border can still get a grade.
+- Blurry and dark photos are not refused yet. We will set these limits from our validation photos.
+
+## Time per photo
+
+Measured on our laptop (Intel Core i3-1005G1, 2 cores, no GPU) with `time_models.py`, on 10 made-up photos per model and networks of the same size with random weights:
+
+| Model | Median | Range |
+|---|---|---|
+| ENS-03 | 11.9 s | 11.4 to 12.8 s |
+| EXP-003 with TTA | 2.7 s | 2.4 to 3.6 s |
+
+Before measuring, we decided to run ENS-03 if its median was at most 30 seconds, so the service runs ENS-03. With the trained networks, the grade and heatmap take a median of 12.3 seconds (11.5 to 13.5) on the same laptop (`check_models.py`, 10 validation photos).
+
+## Run the mock
+
+It needs neither the networks nor a token:
+
+```powershell
 pip install -r 7_apps/backend/requirements.txt
 uvicorn app:app --app-dir 7_apps/backend --reload
 ```
 
-On macOS or Linux, activate with `source .venv/bin/activate` instead.
+- **Grade, confidences and heatmap:** made up, but always the same for the same photo (they come from a fingerprint of the file).
+- **Unusable photos:** about 1 photo in 10 comes back as `too_blurry`, so the retake screen can be tested. A very dark photo comes back as `too_dark`, and a plain black image as `not_a_retina`.
 
-Then open **http://localhost:8000/docs**: an interactive page where `/predict` can be tried with any photo, without writing code.
-
-## Calling it from the apps
+## Calling the service from the apps
 
 | Where the app runs | Address of the service |
 |---|---|
@@ -50,4 +102,8 @@ curl -X POST http://localhost:8000/predict -F "image=@eye.jpg" -F "include_heatm
 python -m pytest 7_apps/backend
 ```
 
-They check every part of the contract: each field and its type, the errors (`no_image`, `not_an_image`, `image_too_large`), unusable photos, the heatmap switch, and that the same photo always gets the same answer.
+They check every part of the contract on made-up photos: each field and its type, the errors, unusable photos and the heatmap switch. For the real service, they use networks with random weights, and also check that it gives the same probabilities as the code of our evaluation. Without the packages of `requirements-service.txt`, only the mock is tested.
+
+`check_models.py` checks the trained networks themselves: it grades 10 of our validation photos and compares the result with the predictions we saved when we chose ENS-03. It needs access to our private Kaggle files.
+
+**Result (24 December 2026, on our laptop):** passed. All 10 photos get the saved grade, and no probability differs by more than 0.0038 (our limit, decided before running, was 0.02).
