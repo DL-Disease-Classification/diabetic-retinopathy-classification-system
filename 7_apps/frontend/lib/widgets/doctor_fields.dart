@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_strings.dart';
-import '../theme/app_theme.dart';
 
 /// Ready-made choices for a doctor's specialty and workplace, so doctors pick
 /// instead of typing (fewer spelling differences, cleaner data).
@@ -36,18 +35,68 @@ const workplaceChoices = <(String, String)>[
 
 String _pick((String, String) c, bool ar) => ar ? c.$1 : c.$2;
 
-/// Specialty as a dropdown, with "Other" to type one that isn't listed.
-/// Reads and writes [controller], so the screens using it don't change.
-class SpecialtyPicker extends StatefulWidget {
+/// Specialty: pick from the list, or "Other" to type it.
+class SpecialtyPicker extends StatelessWidget {
   final TextEditingController controller;
   final String? label;
   const SpecialtyPicker({super.key, required this.controller, this.label});
 
   @override
-  State<SpecialtyPicker> createState() => _SpecialtyPickerState();
+  Widget build(BuildContext context) => _ChoicePicker(
+        controller: controller,
+        label: label,
+        choices: specialtyChoices,
+        icon: Icons.local_hospital_outlined,
+        hintKey: 'choose_specialty',
+        otherKey: 'other_specialty',
+        typeKey: 'type_specialty',
+      );
 }
 
-class _SpecialtyPickerState extends State<SpecialtyPicker> {
+/// Hospital or clinic: pick from the list, or "Other" to type it.
+class WorkplaceField extends StatelessWidget {
+  final TextEditingController controller;
+  final String? label;
+  const WorkplaceField({super.key, required this.controller, this.label});
+
+  @override
+  Widget build(BuildContext context) => _ChoicePicker(
+        controller: controller,
+        label: label,
+        choices: workplaceChoices,
+        icon: Icons.apartment_outlined,
+        hintKey: 'choose_workplace',
+        otherKey: 'other_workplace',
+        typeKey: 'type_workplace',
+      );
+}
+
+/// A dropdown whose last choice, "Other", opens a text field. Typing isn't
+/// possible any other way. Reads and writes [controller], so the screens
+/// using it only look at the text.
+class _ChoicePicker extends StatefulWidget {
+  final TextEditingController controller;
+  final String? label;
+  final List<(String, String)> choices;
+  final IconData icon;
+  final String hintKey;
+  final String otherKey;
+  final String typeKey;
+  const _ChoicePicker({
+    required this.controller,
+    required this.label,
+    required this.choices,
+    required this.icon,
+    required this.hintKey,
+    required this.otherKey,
+    required this.typeKey,
+  });
+
+  @override
+  State<_ChoicePicker> createState() => _ChoicePickerState();
+}
+
+class _ChoicePickerState extends State<_ChoicePicker> {
   static const _other = '__other__';
   String? selected; // a listed choice (Arabic text as the id), _other, or null
 
@@ -57,8 +106,20 @@ class _SpecialtyPickerState extends State<SpecialtyPicker> {
     final current = widget.controller.text.trim();
     if (current.isEmpty) return;
     // An existing value, in either language, selects its choice
-    final match = specialtyChoices.where((c) => c.$1 == current || c.$2 == current);
+    final match = widget.choices.where((c) => c.$1 == current || c.$2 == current);
     selected = match.isEmpty ? _other : match.first.$1;
+  }
+
+  void _select(String? v, bool ar) {
+    if (v == null || v == selected) return;
+    setState(() {
+      selected = v;
+      if (v == _other) {
+        widget.controller.clear(); // it held a listed choice
+      } else {
+        widget.controller.text = _pick(widget.choices.firstWhere((c) => c.$1 == v), ar);
+      }
+    });
   }
 
   @override
@@ -71,29 +132,19 @@ class _SpecialtyPickerState extends State<SpecialtyPicker> {
         DropdownButtonFormField<String>(
           initialValue: selected,
           isExpanded: true,
+          menuMaxHeight: 380,
           decoration: InputDecoration(
             labelText: widget.label,
-            hintText: s.t('choose_specialty'),
-            prefixIcon: const Icon(Icons.local_hospital_outlined),
+            hintText: s.t(widget.hintKey),
+            prefixIcon: Icon(widget.icon),
           ),
           items: [
-            for (final c in specialtyChoices)
-              DropdownMenuItem(value: c.$1, child: Text(_pick(c, ar))),
-            DropdownMenuItem(value: _other, child: Text(s.t('other_specialty'))),
+            for (final c in widget.choices)
+              DropdownMenuItem(
+                  value: c.$1, child: Text(_pick(c, ar), overflow: TextOverflow.ellipsis)),
+            DropdownMenuItem(value: _other, child: Text(s.t(widget.otherKey))),
           ],
-          onChanged: (v) => setState(() {
-            selected = v;
-            if (v == _other) {
-              // Keep what was typed before, unless it was a listed choice
-              final t = widget.controller.text.trim();
-              if (specialtyChoices.any((c) => c.$1 == t || c.$2 == t)) {
-                widget.controller.clear();
-              }
-            } else if (v != null) {
-              final c = specialtyChoices.firstWhere((c) => c.$1 == v);
-              widget.controller.text = _pick(c, ar);
-            }
-          }),
+          onChanged: (v) => _select(v, ar),
         ),
         // "Other": type it
         if (selected == _other) ...[
@@ -101,83 +152,10 @@ class _SpecialtyPickerState extends State<SpecialtyPicker> {
           TextField(
             controller: widget.controller,
             autofocus: widget.controller.text.isEmpty,
-            decoration: InputDecoration(hintText: s.t('type_specialty')),
+            decoration: InputDecoration(hintText: s.t(widget.typeKey)),
           ),
         ],
       ],
-    );
-  }
-}
-
-/// Workplace: type freely, with matching hospitals suggested as you type
-/// (all of them when the field is empty).
-class WorkplaceField extends StatefulWidget {
-  final TextEditingController controller;
-  final String? label;
-  const WorkplaceField({super.key, required this.controller, this.label});
-
-  @override
-  State<WorkplaceField> createState() => _WorkplaceFieldState();
-}
-
-class _WorkplaceFieldState extends State<WorkplaceField> {
-  final focus = FocusNode();
-
-  @override
-  void dispose() {
-    focus.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    final ar = s.isArabic;
-    final all = [for (final c in workplaceChoices) _pick(c, ar)];
-
-    return RawAutocomplete<String>(
-      textEditingController: widget.controller,
-      focusNode: focus,
-      optionsBuilder: (value) {
-        final q = value.text.trim().toLowerCase();
-        if (q.isEmpty) return all;
-        return all.where((o) => o.toLowerCase().contains(q));
-      },
-      fieldViewBuilder: (context, ctrl, node, onSubmit) => TextField(
-        controller: ctrl,
-        focusNode: node,
-        onSubmitted: (_) => onSubmit(),
-        decoration: InputDecoration(
-          labelText: widget.label,
-          hintText: s.t('choose_workplace'),
-          prefixIcon: const Icon(Icons.apartment_outlined),
-        ),
-      ),
-      optionsViewBuilder: (context, onSelected, options) => Align(
-        alignment: AlignmentDirectional.topStart,
-        child: Material(
-          elevation: 6,
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 260, maxWidth: 480),
-            child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              shrinkWrap: true,
-              children: [
-                for (final o in options)
-                  InkWell(
-                    onTap: () => onSelected(o),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      child: Text(o, style: const TextStyle(fontSize: AppText.body)),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

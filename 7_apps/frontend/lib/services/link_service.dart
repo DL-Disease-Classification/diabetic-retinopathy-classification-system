@@ -172,7 +172,7 @@ class LinkService {
     // 2) Copy its scans, messages and team notes into my profile, link the doctor to me, clean up.
     final me = _db.collection('patients').doc(_uid);
     final batch = _db.batch();
-    for (final sub in ['scans', 'messages', 'teamNotes', 'privateNotes']) {
+    for (final sub in ['scans', 'messages', 'teamNotes', 'privateNotes', 'appointments']) {
       final docs = await oldProfile.collection(sub).get();
       for (final d in docs.docs) {
         batch.set(me.collection(sub).doc(d.id), d.data());
@@ -411,13 +411,14 @@ class LinkService {
     if (!link.hasAccount) {
       final profile = _db.collection('patients').doc(pid);
       final batch = _db.batch();
-      // Messages and private notes can only be read by the doctor who wrote
+      // Messages, appointments and private notes can only be read by the doctor who wrote
       // them, so the query must ask for this doctor's only, or it's refused.
       // (Nobody else can write in a file that has no owner yet.)
       final parts = <Query<Map<String, dynamic>>>[
         profile.collection('scans'),
         profile.collection('teamNotes'),
         profile.collection('messages').where('doctorId', isEqualTo: _uid),
+        profile.collection('appointments').where('doctorId', isEqualTo: _uid),
         profile.collection('privateNotes').where('doctorId', isEqualTo: _uid),
       ];
       for (final part in parts) {

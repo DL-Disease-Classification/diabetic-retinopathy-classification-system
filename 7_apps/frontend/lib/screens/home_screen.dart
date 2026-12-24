@@ -6,6 +6,7 @@ import '../services/app_state.dart';
 import '../services/auth_service.dart';
 import '../services/link_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/appointment_widgets.dart';
 import '../widgets/common.dart';
 import '../widgets/glucose_widgets.dart';
 import 'glucose_screen.dart';
@@ -90,6 +91,10 @@ class HomeScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
               ],
+
+              // Next appointment, before anything else
+              NextAppointmentCard(list: state.appointments),
+              const SizedBox(height: 20),
 
               // Newest unread message from the doctor
               if (state.unreadMessages > 0) ...[

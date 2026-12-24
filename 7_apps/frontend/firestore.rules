@@ -170,6 +170,27 @@ service cloud.firestore {
         // the doctor who wrote it, or the patient while moving messages
         allow delete: if signedIn() && (resource.data.doctorId == request.auth.uid || ownsProfile(pid));
       }
+
+      // Appointments a doctor sets: the patient sees all, each doctor their own
+      match /appointments/{appointmentId} {
+        allow read: if signedIn() && (ownsProfile(pid)
+                    || (isActiveDoctor(pid) && resource.data.doctorId == request.auth.uid));
+        allow create: if signedIn() && (
+              (isActiveDoctor(pid) && request.resource.data.doctorId == request.auth.uid
+                  && request.resource.data.at is timestamp)
+              // patient moving them over when they use an invite code
+           || (ownsProfile(pid) && existsAfter(/databases/$(database)/documents/links/$(request.resource.data.doctorId + '_' + pid))));
+        // only the doctor who set it changes or cancels it
+        allow update: if signedIn() && isActiveDoctor(pid)
+                      && resource.data.doctorId == request.auth.uid
+                      && request.resource.data.at is timestamp
+                      && request.resource.data.diff(resource.data).affectedKeys()
+                           .hasOnly(['at', 'type', 'note', 'cancelled', 'changed', 'updatedAt']);
+        // used when a doctor-made file is deleted or moved to the patient's
+        // account; the patient can't delete their own appointments
+        allow delete: if signedIn() && pid != request.auth.uid
+                      && (resource.data.doctorId == request.auth.uid || ownsProfile(pid));
+      }
     }
 
     // ---------- codes ----------

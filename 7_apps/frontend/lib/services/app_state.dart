@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../models/scan_result.dart';
+import 'appointment_service.dart';
 import 'message_service.dart';
 import 'scan_service.dart';
 
@@ -29,13 +30,19 @@ class AppState extends ChangeNotifier {
   int patientTab = 0;
   List<ScanResult> scans = [];
   List<DoctorMessage> messages = [];
+  List<Appointment> _appointments = [];
 
   StreamSubscription<User?>? _authSub;
   StreamSubscription<List<ScanResult>>? _scansSub;
   StreamSubscription<List<DoctorMessage>>? _messagesSub;
+  StreamSubscription<List<Appointment>>? _appointmentsSub;
 
   bool get isArabic => locale.languageCode == 'ar';
   ScanResult? get latest => scans.isEmpty ? null : scans.first;
+
+  /// The patient's appointments that haven't passed, soonest first.
+  List<Appointment> get appointments =>
+      [for (final a in _appointments) if (a.upcoming) a];
   int get unreadMessages => messages.where((m) => m.unread).length;
 
   /// Call once in main() after Firebase.initializeApp().
@@ -46,8 +53,11 @@ class AppState extends ChangeNotifier {
       _scansSub = null;
       _messagesSub?.cancel();
       _messagesSub = null;
+      _appointmentsSub?.cancel();
+      _appointmentsSub = null;
       scans = [];
       messages = [];
+      _appointments = [];
       patientTab = 0;
       if (user == null) role = null;
       notifyListeners();
@@ -59,6 +69,13 @@ class AppState extends ChangeNotifier {
           notifyListeners();
         },
         onError: (Object e) => debugPrint('Loading messages failed: $e'),
+      );
+      _appointmentsSub = AppointmentService.watch(user.uid).listen(
+        (list) {
+          _appointments = list;
+          notifyListeners();
+        },
+        onError: (Object e) => debugPrint('Loading appointments failed: $e'),
       );
       _scansSub = ScanService.watch(user.uid).listen(
         (list) {

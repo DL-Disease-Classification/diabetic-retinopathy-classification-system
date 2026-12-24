@@ -6,6 +6,7 @@ import '../services/auth_service.dart';
 import '../services/link_service.dart';
 import '../services/scan_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/appointment_widgets.dart';
 import '../widgets/common.dart';
 import 'capture_screen.dart';
 import 'doctor_home_screen.dart';
@@ -112,6 +113,9 @@ class PatientDetailScreen extends StatelessWidget {
               icon: const Icon(Icons.mail_outline, size: 18),
               label: Text(s.t('my_messages')),
             ),
+            const SizedBox(height: 16),
+            // Appointments this doctor set for the patient
+            AppointmentsSection(patientId: link.patientId),
             const SizedBox(height: 16),
             // Patient's blood sugar (read-only for the doctor)
             if (link.shareGlucose)
