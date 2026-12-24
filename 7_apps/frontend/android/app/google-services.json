@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "272161806097",
+    "project_id": "rafeeq-e161b",
+    "storage_bucket": "rafeeq-e161b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:272161806097:android:b2dc1e6e32c43acc345eb0",
+        "android_client_info": {
+          "package_name": "ps.edu.ptuk.rafeeq"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "272161806097-j04tq2p9tf4n2adqag8cgn5tmqaiaacu.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "ps.edu.ptuk.rafeeq",
+            "certificate_hash": "508123fd08c1bd115af69f360fbc9e337e60df60"
+          }
+        },
+        {
+          "client_id": "272161806097-92dkrn2hjsjm749pbhdlkb5ii06joocm.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDNQ3dkqrSWJoc8GJX09b_SBHg5py4pLGs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "272161806097-92dkrn2hjsjm749pbhdlkb5ii06joocm.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "272161806097-6fqrcjbm2o9a2r3fkgpoae2ebkk4tqht.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.retinacare"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

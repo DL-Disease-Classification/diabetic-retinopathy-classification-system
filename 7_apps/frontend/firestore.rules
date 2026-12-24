@@ -1,0 +1,288 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() { return request.auth != null; }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isVerifiedDoctor() { return me().role == 'doctor' && me().verified == true; }
+
+    // pid == my uid, or a doctor-made profile I have claimed
+    function ownsProfile(pid) {
+      return pid == request.auth.uid
+          || get(/databases/$(database)/documents/patients/$(pid)).data.ownerUid == request.auth.uid;
+    }
+    function isAdmin() { return signedIn() && me().role == 'admin'; }
+
+    // This doctor's link to the patient (id = doctorUid_pid)
+    function myLink(pid) {
+      return /databases/$(database)/documents/links/$(request.auth.uid + '_' + pid);
+    }
+    function isLinkedDoctor(pid) { return exists(myLink(pid)); }
+    // Linked AND the patient hasn't paused sharing with this doctor
+    function isActiveDoctor(pid) {
+      return isLinkedDoctor(pid) && get(myLink(pid)).data.get('paused', false) == false;
+    }
+    // A sharing choice the patient made for this doctor (on unless turned off)
+    function shares(pid, choice) {
+      return get(myLink(pid)).data.get(choice, true) == true;
+    }
+
+    // ---------- users ----------
+    // Only the owner can read/write. Role can be chosen once.
+    // A doctor can never set verified = true themselves (an admin does it from the console).
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      // the admin lists doctors to review them
+      allow list: if isAdmin();
+      allow create: if signedIn() && request.auth.uid == uid
+                    && request.resource.data.role == null
+                    && request.resource.data.verified == false;
+      allow update: if signedIn() && request.auth.uid == uid && (
+            (resource.data.role == null && request.resource.data.role == 'patient'
+                && request.resource.data.verified == true)
+         || (resource.data.role == null && request.resource.data.role == 'doctor'
+                && request.resource.data.verified == false)
+         // later edits: role and verified stay the same; the license number is
+         // fixed once verified (the admin approved them with it); a rejected
+         // doctor can clear the rejection to be reviewed again, never set it
+         || (request.resource.data.role == resource.data.role
+                && request.resource.data.verified == resource.data.verified
+                && (resource.data.verified == false
+                    || request.resource.data.get('licenseNo', '') == resource.data.get('licenseNo', ''))
+                && (request.resource.data.get('rejected', false) == false
+                    || request.resource.data.get('rejected', false) == resource.data.get('rejected', false))
+                && (request.resource.data.get('rejected', false) == false
+                    || request.resource.data.get('rejectReason', '') == resource.data.get('rejectReason', ''))));
+      // the admin approves, rejects or takes back a doctor (nothing else)
+      allow update: if isAdmin() && request.auth.uid != uid
+                    && resource.data.role == 'doctor'
+                    && request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['verified', 'rejected', 'rejectReason']);
+      // used to clean up when an invite-code sign-in fails
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // ---------- patient profiles + scans ----------
+    match /patients/{pid} {
+      allow read: if signedIn() && (ownsProfile(pid) || isActiveDoctor(pid));
+
+      allow create: if signedIn() && (
+            // a patient creating their own profile
+            (pid == request.auth.uid && request.resource.data.ownerUid == request.auth.uid)
+            // a doctor creating a profile for a patient without an account
+         || (isVerifiedDoctor() && request.resource.data.ownerUid == null
+                && request.resource.data.createdBy == request.auth.uid));
+
+      allow update: if signedIn() && (
+            // owner edits their profile (and can't give it away)
+            (resource.data.ownerUid == request.auth.uid
+                && request.resource.data.ownerUid == request.auth.uid)
+            // linked doctor edits a profile nobody has claimed yet
+         || (resource.data.ownerUid == null && isLinkedDoctor(pid)
+                && request.resource.data.ownerUid == null)
+            // patient claims a profile: right invite code AND the same phone
+            // number the doctor entered (both are checked here, on the server)
+         || (resource.data.ownerUid == null
+                && request.resource.data.ownerUid == request.auth.uid
+                && request.resource.data.claimCode == resource.data.inviteCode
+                && resource.data.phoneKey is string
+                && request.resource.data.claimPhone == resource.data.phoneKey
+                && request.resource.data.diff(resource.data).affectedKeys()
+                     .hasOnly(['ownerUid', 'claimCode', 'claimPhone'])));
+
+      // a claimed doctor-made profile (after its scans are moved), or
+      // a doctor deleting a file they made that nobody has claimed
+      allow delete: if signedIn() && pid != request.auth.uid && (
+            resource.data.ownerUid == request.auth.uid
+         || (resource.data.ownerUid == null && resource.data.createdBy == request.auth.uid));
+
+      // A doctor sees other doctors' scans only if the patient shares them,
+      // and can change only the scans they made (older scans with no doctor
+      // saved stay editable).
+      match /scans/{scanId} {
+        allow read: if signedIn() && (ownsProfile(pid)
+                    || (isActiveDoctor(pid) && (shares(pid, 'shareAllScans')
+                        || resource.data.get('doctorId', '') == request.auth.uid)));
+        allow create: if signedIn() && (ownsProfile(pid)
+                    || (isActiveDoctor(pid) && request.resource.data.doctorId == request.auth.uid));
+        allow update, delete: if signedIn() && (ownsProfile(pid)
+                    || (isActiveDoctor(pid) && (resource.data.get('doctorId', null) == null
+                        || resource.data.doctorId == request.auth.uid)));
+      }
+
+      // Blood sugar readings: the patient writes, their doctors read
+      match /glucose/{readingId} {
+        allow read: if signedIn() && (ownsProfile(pid)
+                    || (isActiveDoctor(pid) && shares(pid, 'shareGlucose')));
+        allow create, update, delete: if signedIn() && ownsProfile(pid);
+      }
+
+      // Care team notes: shared by all the patient's doctors, hidden from the patient
+      match /teamNotes/{noteId} {
+        allow read: if signedIn() && (isActiveDoctor(pid)
+                    // only while moving a doctor-made profile into the patient's account
+                    || (pid != request.auth.uid && ownsProfile(pid)));
+        allow create: if signedIn() && (
+              (isActiveDoctor(pid) && request.resource.data.doctorId == request.auth.uid)
+           || (ownsProfile(pid) && existsAfter(/databases/$(database)/documents/links/$(request.resource.data.doctorId + '_' + pid))));
+        allow update: if signedIn() && resource.data.doctorId == request.auth.uid
+                      && request.resource.data.doctorId == request.auth.uid;
+        allow delete: if signedIn() && (resource.data.doctorId == request.auth.uid
+                      || (pid != request.auth.uid && ownsProfile(pid)));
+      }
+
+      // A doctor's own notes: only the doctor who wrote a note can see it.
+      // Any linked doctor can write one (on the file or on any scan).
+      match /privateNotes/{noteId} {
+        allow read: if signedIn() && ((isLinkedDoctor(pid) && resource.data.doctorId == request.auth.uid)
+                    // only while moving a doctor-made profile into the patient's account
+                    || (pid != request.auth.uid && ownsProfile(pid)));
+        allow create: if signedIn() && (
+              (isLinkedDoctor(pid) && request.resource.data.doctorId == request.auth.uid)
+           || (ownsProfile(pid) && existsAfter(/databases/$(database)/documents/links/$(request.resource.data.doctorId + '_' + pid))));
+        allow update: if signedIn() && resource.data.doctorId == request.auth.uid
+                      && request.resource.data.doctorId == request.auth.uid;
+        allow delete: if signedIn() && (resource.data.doctorId == request.auth.uid
+                      || (pid != request.auth.uid && ownsProfile(pid)));
+      }
+
+      // One-way messages from a doctor to the patient
+      match /messages/{messageId} {
+        // private: the patient sees all, each doctor only their own
+        allow read: if signedIn() && (ownsProfile(pid)
+                    || (isActiveDoctor(pid) && resource.data.doctorId == request.auth.uid));
+        // a linked doctor writes in their own name
+        allow create: if signedIn() && (
+              (isActiveDoctor(pid) && request.resource.data.doctorId == request.auth.uid)
+              // patient moving messages over when they use an invite code
+           || (ownsProfile(pid) && existsAfter(/databases/$(database)/documents/links/$(request.resource.data.doctorId + '_' + pid))));
+        // the patient can only mark a message as read
+        allow update: if signedIn() && ownsProfile(pid)
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+        // the doctor who wrote it can only take it back: the text is wiped
+        // and it stays marked as deleted. The text can't be edited.
+        allow update: if signedIn() && resource.data.doctorId == request.auth.uid
+                      && request.resource.data.text == ''
+                      && request.resource.data.deleted == true
+                      && request.resource.data.diff(resource.data).affectedKeys()
+                           .hasOnly(['text', 'deleted', 'deletedAt']);
+        // the doctor who wrote it, or the patient while moving messages
+        allow delete: if signedIn() && (resource.data.doctorId == request.auth.uid || ownsProfile(pid));
+      }
+
+      // Appointments a doctor sets: the patient sees all, each doctor their own
+      match /appointments/{appointmentId} {
+        allow read: if signedIn() && (ownsProfile(pid)
+                    || (isActiveDoctor(pid) && resource.data.doctorId == request.auth.uid));
+        allow create: if signedIn() && (
+              (isActiveDoctor(pid) && request.resource.data.doctorId == request.auth.uid
+                  && request.resource.data.at is timestamp)
+              // patient moving them over when they use an invite code
+           || (ownsProfile(pid) && existsAfter(/databases/$(database)/documents/links/$(request.resource.data.doctorId + '_' + pid))));
+        // only the doctor who set it changes or cancels it
+        allow update: if signedIn() && isActiveDoctor(pid)
+                      && resource.data.doctorId == request.auth.uid
+                      && request.resource.data.at is timestamp
+                      && request.resource.data.diff(resource.data).affectedKeys()
+                           .hasOnly(['at', 'type', 'note', 'cancelled', 'changed', 'updatedAt']);
+        // used when a doctor-made file is deleted or moved to the patient's
+        // account; the patient can't delete their own appointments
+        allow delete: if signedIn() && pid != request.auth.uid
+                      && (resource.data.doctorId == request.auth.uid || ownsProfile(pid));
+      }
+    }
+
+    // ---------- codes ----------
+    // P-XXXXXX: a patient's own code. Only verified doctors can look one up.
+    match /patientCodes/{code} {
+      allow get: if signedIn() && (isVerifiedDoctor() || resource.data.pid == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.pid == request.auth.uid;
+      // the patient can update the name on it, or delete it when getting a new code
+      allow update: if signedIn() && resource.data.pid == request.auth.uid
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']);
+      allow delete: if signedIn() && resource.data.pid == request.auth.uid;
+    }
+
+    // I-XXXXXX: invite for a doctor-made profile.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow create: if isVerifiedDoctor() && request.resource.data.doctorId == request.auth.uid;
+      allow delete: if signedIn() && (resource.data.doctorId == request.auth.uid
+                                      || ownsProfile(resource.data.pid));
+    }
+
+    // ---------- doctor <-> patient links ----------
+    // id = {doctorUid}_{pid}
+    match /links/{linkId} {
+      allow get: if signedIn() && (linkId.split('_')[0] == request.auth.uid
+                                   || linkId.split('_')[1] == request.auth.uid);
+      allow list: if signedIn() && (resource.data.doctorId == request.auth.uid
+                                    || resource.data.patientId == request.auth.uid);
+
+      allow create: if signedIn()
+        && linkId == request.resource.data.doctorId + '_' + request.resource.data.patientId
+        && (
+             // doctor adds a patient who gave them their code
+             (isVerifiedDoctor() && request.resource.data.doctorId == request.auth.uid
+                && get(/databases/$(database)/documents/patientCodes/$(request.resource.data.code)).data.pid
+                     == request.resource.data.patientId)
+             // doctor links a profile they created
+          || (isVerifiedDoctor() && request.resource.data.doctorId == request.auth.uid
+                && getAfter(/databases/$(database)/documents/patients/$(request.resource.data.patientId)).data.createdBy
+                     == request.auth.uid)
+             // patient used the doctor's invite: link the doctor to the patient's own account
+          || (request.resource.data.patientId == request.auth.uid
+                && get(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.doctorId
+                     == request.resource.data.doctorId
+                && ownsProfile(get(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.pid))
+             // doctor accepts a patient's request
+          || (isVerifiedDoctor() && request.resource.data.doctorId == request.auth.uid
+                && exists(/databases/$(database)/documents/linkRequests/$(linkId)))
+        );
+
+      // doctor updates their name; patient updates their name and their
+      // privacy choices for this doctor (the doctor can't touch those)
+      allow update: if signedIn() && (
+            (resource.data.doctorId == request.auth.uid
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['doctorName']))
+         || (resource.data.patientId == request.auth.uid
+                && request.resource.data.diff(resource.data).affectedKeys()
+                     .hasOnly(['patientName', 'paused', 'shareGlucose', 'shareAllScans'])));
+
+      // The doctor unlinks. The patient doesn't remove doctors (they pause
+      // sharing instead); they only remove the old link of a doctor-made
+      // profile while moving it into their own account.
+      allow delete: if signedIn() && (resource.data.doctorId == request.auth.uid
+                                      || (resource.data.patientId != request.auth.uid
+                                          && ownsProfile(resource.data.patientId)));
+    }
+
+    // ---------- doctor codes + requests ----------
+    // D-XXXXXX: a verified doctor's code. A patient looks it up to send a request.
+    match /doctorCodes/{code} {
+      allow get: if signedIn();
+      allow create: if isVerifiedDoctor() && request.resource.data.doctorId == request.auth.uid;
+      allow update: if signedIn() && resource.data.doctorId == request.auth.uid
+                    && request.resource.data.doctorId == request.auth.uid;
+      allow delete: if signedIn() && resource.data.doctorId == request.auth.uid;
+    }
+
+    // id = {doctorUid}_{patientUid}. A patient asks; the doctor accepts (makes
+    // the link) or turns it down; either side can delete it.
+    match /linkRequests/{reqId} {
+      allow get: if signedIn() && (reqId.split('_')[0] == request.auth.uid
+                                   || reqId.split('_')[1] == request.auth.uid);
+      allow list: if signedIn() && (resource.data.doctorId == request.auth.uid
+                                    || resource.data.patientId == request.auth.uid);
+      allow create: if signedIn() && me().role == 'patient'
+                    && request.resource.data.patientId == request.auth.uid
+                    && reqId == request.resource.data.doctorId + '_' + request.auth.uid
+                    && get(/databases/$(database)/documents/doctorCodes/$(request.resource.data.code)).data.doctorId
+                         == request.resource.data.doctorId
+                    && !exists(/databases/$(database)/documents/links/$(reqId));
+      allow delete: if signedIn() && (resource.data.doctorId == request.auth.uid
+                                      || resource.data.patientId == request.auth.uid);
+    }
+  }
+}
