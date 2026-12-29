@@ -29,6 +29,7 @@ class ProfileScreen extends StatelessWidget {
     return TabPage(
       title: s.t('profile'),
       icon: Icons.person_rounded,
+      overlap: true,
       children: [
           Container(
             padding: const EdgeInsets.all(16),
@@ -85,10 +86,9 @@ class ProfileScreen extends StatelessWidget {
           Material(
             color: Colors.white,
             clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: AppColors.border),
-            ),
+            elevation: AppTheme.elevation,
+            shadowColor: AppTheme.shadow,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
             child: Column(
               children: [
                 ListTile(
@@ -479,10 +479,9 @@ class _MyDoctorsCard extends StatelessWidget {
     // Material (not a plain decorated box) so the list rows' tap ripple shows
     return Material(
       color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: AppColors.border),
-      ),
+      elevation: AppTheme.elevation,
+      shadowColor: AppTheme.shadow,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
         child: Column(
@@ -597,6 +596,27 @@ class _PrivacySheet extends StatelessWidget {
               }
             }
 
+            /// Hiding something can affect the treatment, so ask first.
+            Future<bool> sureToHide() async =>
+                await showDialog<bool>(
+                  context: context,
+                  builder: (dialogContext) => AlertDialog(
+                    title: Text(s.t('privacy_hide_title').replaceAll('{name}', name)),
+                    content: Text(s.t('privacy_hide_body')),
+                    actions: [
+                      TextButton(
+                          onPressed: () => Navigator.of(dialogContext).pop(false),
+                          child: Text(s.t('privacy_keep'))),
+                      TextButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(true),
+                        style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+                        child: Text(s.t('privacy_hide')),
+                      ),
+                    ],
+                  ),
+                ) ??
+                false;
+
             return Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -618,7 +638,9 @@ class _PrivacySheet extends StatelessWidget {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   value: !d.paused,
-                  onChanged: (v) => save(paused: !v),
+                  onChanged: (v) async {
+                    if (v || await sureToHide()) await save(paused: !v);
+                  },
                   title: Text(s.t('privacy_share_file'),
                       style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(s.t(d.paused ? 'privacy_share_file_off' : 'privacy_share_file_on')),
@@ -632,14 +654,22 @@ class _PrivacySheet extends StatelessWidget {
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         value: d.shareGlucose,
-                        onChanged: d.paused ? null : (v) => save(glucose: v),
+                        onChanged: d.paused
+                            ? null
+                            : (v) async {
+                                if (v || await sureToHide()) await save(glucose: v);
+                              },
                         title: Text(s.t('privacy_glucose')),
                         subtitle: Text(s.t('privacy_glucose_sub')),
                       ),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         value: d.shareAllScans,
-                        onChanged: d.paused ? null : (v) => save(allScans: v),
+                        onChanged: d.paused
+                            ? null
+                            : (v) async {
+                                if (v || await sureToHide()) await save(allScans: v);
+                              },
                         title: Text(s.t('privacy_all_scans')),
                         subtitle: Text(s.t('privacy_all_scans_sub')),
                       ),

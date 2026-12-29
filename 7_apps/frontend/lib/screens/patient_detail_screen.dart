@@ -8,6 +8,8 @@ import '../services/scan_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/appointment_widgets.dart';
 import '../widgets/common.dart';
+import '../widgets/health_widgets.dart';
+import '../widgets/medicine_widgets.dart';
 import 'capture_screen.dart';
 import 'doctor_home_screen.dart';
 import '../widgets/glucose_widgets.dart';
@@ -30,6 +32,12 @@ class PatientDetailScreen extends StatelessWidget {
       builder: (_) => RemovePatientDialog(link: link),
     );
     if (ok != true || !context.mounted) return;
+    // Asked a second time: a wrong tap here is hard or impossible to undo
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (_) => _LastWarningDialog(link: link),
+    );
+    if (sure != true || !context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop(); // back to the list right away
     try {
@@ -117,16 +125,21 @@ class PatientDetailScreen extends StatelessWidget {
             // Appointments this doctor set for the patient
             AppointmentsSection(patientId: link.patientId),
             const SizedBox(height: 16),
-            // Patient's blood sugar (read-only for the doctor)
-            if (link.shareGlucose)
+            // Patient's own log: sugar, pressure, HbA1c (read-only)
+            if (link.shareGlucose) ...[
               GlucoseSummaryCard(
                 patientId: link.patientId,
                 onOpen: () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) =>
                         GlucoseScreen(patientId: link.patientId, patientName: link.name))),
-              )
-            else
+              ),
+              const SizedBox(height: 10),
+              HealthTiles(patientId: link.patientId, patientName: link.name),
+            ] else
               const _HiddenNote(textKey: 'glucose_not_shared', icon: Icons.water_drop_outlined),
+            const SizedBox(height: 10),
+            // Always shown: a doctor must know them before prescribing
+            PatientMedicinesCard(patientId: link.patientId),
             const SizedBox(height: 16),
             // Shared by all of this patient's doctors (not shown to the patient)
             TeamNotesSection(patientId: link.patientId),
@@ -259,6 +272,39 @@ class _HiddenNote extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The second warning before removing a patient. Going back is the big button.
+class _LastWarningDialog extends StatelessWidget {
+  final PatientLink link;
+  const _LastWarningDialog({required this.link});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final permanent = !link.hasAccount;
+    return AlertDialog(
+      icon: const Icon(Icons.warning_amber_rounded, color: AppColors.danger, size: 40),
+      title: Text(s.t('remove_last_title')),
+      content: Text(
+          s
+              .t(permanent ? 'remove_last_perm' : 'remove_last_link')
+              .replaceAll('{name}', link.name),
+          style: const TextStyle(height: 1.5)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+          child: Text(s.t(permanent ? 'remove_last_yes_perm' : 'remove_last_yes_link')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+          child: Text(s.t('remove_last_no')),
+        ),
+      ],
     );
   }
 }

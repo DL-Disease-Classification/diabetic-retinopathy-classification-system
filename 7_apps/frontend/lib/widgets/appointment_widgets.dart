@@ -50,12 +50,12 @@ class NextAppointmentCard extends StatelessWidget {
 
     if (next == null && others.isEmpty) {
       return Container(
-        padding: const EdgeInsets.all(14),
-        decoration: AppTheme.card(radius: 16),
+        padding: const EdgeInsets.all(12),
+        decoration: AppTheme.card(),
         child: Row(
           children: [
-            const Icon(Icons.event_outlined, color: AppColors.muted),
-            const SizedBox(width: 12),
+            const SectionIcon(Icons.event_outlined, SectionStyle.eye),
+            const SizedBox(width: 10),
             Expanded(
               child: Text(s.t('appt_none'), style: const TextStyle(color: AppColors.muted)),
             ),
@@ -94,7 +94,7 @@ class _BigCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: a.soon ? _amberSoft : AppColors.primarySoft,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(color: a.soon ? const Color(0xFFF0C78A) : const Color(0xFFBFDCE6)),
       ),
       child: Column(

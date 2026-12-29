@@ -63,14 +63,15 @@ class AppFrame extends StatelessWidget {
     );
 
     return ColoredBox(
-      color: const Color(0xFFE3EAEF),
+      color: const Color(0xFFD9E5EA),
       child: Center(
         child: showNav
             ? Row(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(width: navWidth, child: SideNav(key: ValueKey('nav-$role'), role: role)),
+                  SizedBox(width: navWidth, child: SideNav(
+                          key: ValueKey('nav-$role'), role: role, showRequests: !showPanel)),
                   column,
                   if (showPanel)
                     SizedBox(

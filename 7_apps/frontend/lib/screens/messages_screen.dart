@@ -218,9 +218,11 @@ class MessageCard extends StatelessWidget {
     final m = message;
     return Material(
       color: m.unread ? AppColors.primarySoft : Colors.white,
+      elevation: AppTheme.elevation,
+      shadowColor: AppTheme.shadow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: m.unread ? const Color(0xFFBFDCE6) : AppColors.border),
+        side: BorderSide(color: m.unread ? const Color(0xFFBFDCE6) : Colors.transparent),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -395,9 +397,11 @@ class _ThreadTile extends StatelessWidget {
     final name = s.t('by_doctor').replaceAll('{name}', t.doctorName);
     return Material(
       color: unread > 0 ? AppColors.primarySoft : Colors.white,
+      elevation: AppTheme.elevation,
+      shadowColor: AppTheme.shadow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: unread > 0 ? const Color(0xFFBFDCE6) : AppColors.border),
+        side: BorderSide(color: unread > 0 ? const Color(0xFFBFDCE6) : Colors.transparent),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),

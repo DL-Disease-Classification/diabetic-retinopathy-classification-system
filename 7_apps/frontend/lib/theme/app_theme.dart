@@ -6,7 +6,7 @@ class AppColors {
   static const primary = Color(0xFF0B6E8A);
   static const primaryDark = Color(0xFF08546A);
   static const primarySoft = Color(0xFFE3F1F5);
-  static const background = Color(0xFFF4F7F9);
+  static const background = Color(0xFFE8F1F4);
   static const surface = Colors.white;
   static const ink = Color(0xFF0F1E2B);
   static const muted = Color(0xFF4A5866); // darker than before for easier reading
@@ -19,6 +19,20 @@ class AppColors {
   // Fundus illustration colors
   static const fundus = Color(0xFFE79A6E);
   static const fundusRing = Color(0xFFF3D3BE);
+}
+
+/// Each part of the patient's file has its own color, on its icon only, so it's
+/// quick to recognize. Red, orange and bright green stay for results.
+class SectionStyle {
+  final Color ink;
+  final Color soft;
+  const SectionStyle(this.ink, this.soft);
+
+  static const sugar = SectionStyle(Color(0xFF1D5FA8), Color(0xFFDFEBF9));
+  static const pressure = SectionStyle(Color(0xFF8B3A78), Color(0xFFF5E3F0));
+  static const a1c = SectionStyle(Color(0xFF5546A8), Color(0xFFE8E5F8));
+  static const medicine = SectionStyle(Color(0xFF1F6B4A), Color(0xFFDDF0E6));
+  static const eye = SectionStyle(AppColors.primary, Color(0xFFDCEFF4));
 }
 
 /// All text sizes in one place. Many users have weak eyesight (diabetic
@@ -121,10 +135,16 @@ class AppTheme {
     );
   }
 
-  /// White box with a light border — used for cards across the app.
-  static BoxDecoration card({double radius = 18}) => BoxDecoration(
+  /// White box with a soft shadow — used for cards across the app.
+  static BoxDecoration card({double radius = 22}) => BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: AppColors.border),
+        boxShadow: const [
+          BoxShadow(color: Color(0x1A083E50), blurRadius: 18, offset: Offset(0, 6)),
+        ],
       );
+
+  /// The same look for cards that are a [Material] (the ones you can tap).
+  static const double elevation = 4;
+  static const shadow = Color(0x66083E50);
 }

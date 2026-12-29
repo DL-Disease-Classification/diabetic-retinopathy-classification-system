@@ -13,6 +13,7 @@ import '../theme/app_theme.dart';
 import '../widgets/account_widgets.dart';
 import '../widgets/app_frame.dart';
 import '../widgets/common.dart';
+import '../widgets/link_requests.dart';
 import '../widgets/send_invite.dart';
 import 'doctor_account_screen.dart';
 import 'patient_detail_screen.dart';
@@ -26,6 +27,9 @@ class DoctorHomeScreen extends StatefulWidget {
   State<DoctorHomeScreen> createState() => _DoctorHomeScreenState();
 }
 
+/// Which patients the list shows. Picked by tapping a stat card.
+enum _Filter { all, followUp, noScan }
+
 class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
   StreamSubscription<List<PatientLink>>? _linksSub;
   final Map<String, StreamSubscription<ScanResult?>> _scanSubs = {};
@@ -38,6 +42,7 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
   /// Latest scan per patient. Key present + null value = patient has no scans.
   final Map<String, ScanResult?> latest = {};
   String query = '';
+  _Filter filter = _Filter.all;
 
   @override
   void initState() {
@@ -81,6 +86,15 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
 
   String _subKey(PatientLink l) => '${l.paused}|${l.shareAllScans}';
 
+  /// Last scan is grade 3 or 4.
+  bool _needsFollowUp(PatientLink l) => !l.paused && (latest[l.patientId]?.grade ?? -1) >= 3;
+
+  bool _hasNoScan(PatientLink l) =>
+      !l.paused && latest.containsKey(l.patientId) && latest[l.patientId] == null;
+
+  /// Tapping the chosen card again goes back to all patients.
+  void _toggle(_Filter f) => setState(() => filter = filter == f ? _Filter.all : f);
+
   @override
   void dispose() {
     _linksSub?.cancel();
@@ -95,12 +109,15 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
     final s = S.of(context);
     final all = links ?? [];
     final q = query.trim().toLowerCase();
-    final shown = q.isEmpty ? all : all.where((l) => l.name.toLowerCase().contains(q)).toList();
-
-    final needFollowUp = all.where((l) => !l.paused && (latest[l.patientId]?.grade ?? -1) >= 3).length;
-    final noScan = all
-        .where((l) => !l.paused && latest.containsKey(l.patientId) && latest[l.patientId] == null)
-        .length;
+    final followUp = all.where(_needsFollowUp).toList();
+    final noScan = all.where(_hasNoScan).toList();
+    final picked = switch (filter) {
+      _Filter.all => all,
+      _Filter.followUp => followUp,
+      _Filter.noScan => noScan,
+    };
+    final shown =
+        q.isEmpty ? picked : picked.where((l) => l.name.toLowerCase().contains(q)).toList();
 
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
@@ -139,8 +156,11 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
                             ),
                           ),
                         ),
-                        // On wide screens the side menu has these
-                        if (!FrameInfo.sideNavOf(context)) const _DoctorMenu(),
+                        // On wide screens these are at the side
+                        if (!FrameInfo.sideNavOf(context)) ...const [
+                          RequestsButton(),
+                          _DoctorMenu(),
+                        ],
                       ],
                     ),
                   ),
@@ -157,22 +177,28 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
                             label: s.t('stat_patients'),
                             color: AppColors.primaryDark,
                             bg: AppColors.primarySoft,
+                            selected: false, // the list's normal state
+                            onTap: () => setState(() => filter = _Filter.all),
                           ),
                           const SizedBox(width: 8),
                           _StatCard(
                             icon: Icons.warning_amber_rounded,
-                            value: links == null ? null : needFollowUp,
+                            value: links == null ? null : followUp.length,
                             label: s.t('stat_followup'),
                             color: Severity.of(3).ink,
                             bg: Severity.of(3).soft,
+                            selected: filter == _Filter.followUp,
+                            onTap: () => _toggle(_Filter.followUp),
                           ),
                           const SizedBox(width: 8),
                           _StatCard(
                             icon: Icons.hourglass_empty_rounded,
-                            value: links == null ? null : noScan,
+                            value: links == null ? null : noScan.length,
                             label: s.t('stat_no_scan'),
                             color: Severity.of(1).ink,
                             bg: Severity.of(1).soft,
+                            selected: filter == _Filter.noScan,
+                            onTap: () => _toggle(_Filter.noScan),
                           ),
                         ],
                       ),
@@ -185,11 +211,28 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
               sliver: SliverList.list(
                 children: [
-                  // Patients asking to join this doctor's list
-                  const _RequestsCard(),
-                  Text(s.t('doctor_home_title'),
-                      style: const TextStyle(
-                          fontSize: AppText.subtitle, fontWeight: FontWeight.w700)),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                            s.t(switch (filter) {
+                              _Filter.all => 'doctor_home_title',
+                              _Filter.followUp => 'stat_followup',
+                              _Filter.noScan => 'stat_no_scan',
+                            }),
+                            style: const TextStyle(
+                                fontSize: AppText.subtitle, fontWeight: FontWeight.w700)),
+                      ),
+                      if (filter != _Filter.all)
+                        TextButton(
+                          onPressed: () => setState(() => filter = _Filter.all),
+                          child: Text(s.t('see_all')),
+                        ),
+                    ],
+                  ),
+                  if (filter == _Filter.followUp)
+                    Text(s.t('followup_hint'),
+                        style: const TextStyle(fontSize: AppText.small, color: AppColors.muted)),
                   const SizedBox(height: 10),
 
                   // Search (only useful once there are a few patients)
@@ -221,11 +264,23 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
                                 padding: const EdgeInsets.only(top: 32),
                                 child: Column(
                                   children: [
-                                    Icon(all.isEmpty ? Icons.medical_services_outlined : Icons.search_off,
-                                        size: 48, color: const Color(0xFF9DBFCB)),
+                                    Icon(
+                                        all.isEmpty
+                                            ? Icons.medical_services_outlined
+                                            : q.isEmpty
+                                                ? Icons.check_circle_outline
+                                                : Icons.search_off,
+                                        size: 48,
+                                        color: const Color(0xFF9DBFCB)),
                                     const SizedBox(height: 10),
                                     Text(
-                                      s.t(all.isEmpty ? 'no_patients' : 'no_results'),
+                                      s.t(all.isEmpty
+                                          ? 'no_patients'
+                                          : q.isNotEmpty
+                                              ? 'no_results'
+                                              : filter == _Filter.followUp
+                                                  ? 'no_followup'
+                                                  : 'no_unscanned'),
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(color: AppColors.muted),
                                     ),
@@ -255,50 +310,70 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
 }
 
 /// Small number card at the top (patients / need follow-up / no scan).
+/// A number about the doctor's patients. Tapping it shows who they are.
 class _StatCard extends StatelessWidget {
   final IconData icon;
   final int? value; // null while loading
   final String label;
   final Color color;
   final Color bg;
+  final bool selected;
+  final VoidCallback onTap;
   const _StatCard({
     required this.icon,
     required this.value,
     required this.label,
     required this.color,
     required this.bg,
+    required this.selected,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white, width: 2), // separates it from the header
+      child: Material(
+        color: Colors.white,
+        elevation: AppTheme.elevation,
+        shadowColor: AppTheme.shadow,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          // Colored = its patients are listed
+          side: BorderSide(color: selected ? color : Colors.white, width: 2),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, size: 20, color: color),
-            const SizedBox(height: 6),
-            // Counts up from 0 when the number arrives or changes
-            TweenAnimationBuilder<double>(
-              tween: Tween(end: (value ?? 0).toDouble()),
-              duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 600),
-              curve: Curves.easeOutCubic,
-              builder: (_, v, __) => Text(
-                value == null ? '–' : '${v.round()}',
-                style: TextStyle(
-                    fontSize: AppText.headline, fontWeight: FontWeight.w700, color: color),
-              ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(11),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration:
+                      BoxDecoration(color: bg, borderRadius: BorderRadius.circular(11)),
+                  child: Icon(icon, size: 21, color: color),
+                ),
+                const SizedBox(height: 6),
+                // Counts up from 0 when the number arrives or changes
+                TweenAnimationBuilder<double>(
+                  tween: Tween(end: (value ?? 0).toDouble()),
+                  duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 600),
+                  curve: Curves.easeOutCubic,
+                  builder: (_, v, __) => Text(
+                    value == null ? '–' : '${v.round()}',
+                    style: TextStyle(
+                        fontSize: AppText.headline, fontWeight: FontWeight.w800, color: color),
+                  ),
+                ),
+                Text(label,
+                    maxLines: 2,
+                    style: const TextStyle(fontSize: AppText.caption, color: AppColors.ink)),
+              ],
             ),
-            Text(label,
-                maxLines: 2,
-                style: TextStyle(fontSize: AppText.caption, color: color)),
-          ],
+          ),
         ),
       ),
     );
@@ -317,18 +392,13 @@ class _PatientTile extends StatelessWidget {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final scan = lastScan;
 
-    // Colored edge = state of the latest scan (grey if none)
-    final stripe = (scan == null || link.paused) ? AppColors.inputBorder : scan.severity.bar;
-    return Container(
-      padding: const EdgeInsetsDirectional.only(start: 5),
-      decoration: BoxDecoration(color: stripe, borderRadius: BorderRadius.circular(14)),
-      child: Material(
+    return Material(
       color: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadiusDirectional.horizontal(end: Radius.circular(13)),
-      ),
+      elevation: AppTheme.elevation,
+      shadowColor: AppTheme.shadow,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(20),
         onTap: () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => PatientDetailScreen(link: link))),
         child: Padding(
@@ -345,7 +415,7 @@ class _PatientTile extends StatelessWidget {
                         style: const TextStyle(
                             fontSize: AppText.bodyLarge, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 4),
-                    // Latest scan: colored dot + date + grade
+                    // Date of the latest scan (its grade is the chip at the end)
                     if (link.paused)
                       Text(s.t('sharing_paused_short'),
                           style: const TextStyle(fontSize: AppText.small, color: AppColors.muted))
@@ -356,20 +426,11 @@ class _PatientTile extends StatelessWidget {
                           style: const TextStyle(
                               fontSize: AppText.small, color: AppColors.muted))
                     else
-                      Row(
-                        children: [
-                          CircleAvatar(radius: 5, backgroundColor: scan.severity.bar),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              '${s.t(scan.severity.shortKey)} · ${formatDate(scan.date, s.isArabic)}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: AppText.small, color: scan.severity.ink),
-                            ),
-                          ),
-                        ],
-                      ),
+                      Text(formatDate(scan.date, s.isArabic),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: AppText.small, color: AppColors.muted)),
                     if (!link.hasAccount) ...[
                       const SizedBox(height: 6),
                       _Badge(text: s.t('no_account_badge')),
@@ -377,12 +438,17 @@ class _PatientTile extends StatelessWidget {
                   ],
                 ),
               ),
+              if (scan != null && !link.paused) ...[
+                const SizedBox(width: 8),
+                SeverityChip(grade: scan.grade),
+                const SizedBox(width: 4),
+              ],
               Icon(rtl ? Icons.chevron_left : Icons.chevron_right, color: AppColors.muted),
             ],
           ),
         ),
       ),
-    ));
+    );
   }
 }
 
@@ -704,152 +770,6 @@ class _DoctorMenu extends StatelessWidget {
         icon: Icons.menu,
         tooltip: s.t('menu'),
         onTap: () => controller.isOpen ? controller.close() : controller.open(),
-      ),
-    );
-  }
-}
-
-/// Requests from patients who want to join this doctor's list.
-/// Hidden when there are none.
-class _RequestsCard extends StatelessWidget {
-  const _RequestsCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    return StreamBuilder<List<LinkRequest>>(
-      stream: LinkService.incomingRequests(),
-      builder: (context, snap) {
-        final list = snap.data ?? const <LinkRequest>[];
-        if (list.isEmpty) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 20),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFF7EA),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFF2D7A6)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.person_add_alt_1, color: Color(0xFF8A5300)),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        s.t('requests_title').replaceAll('{n}', '${list.length}'),
-                        style: const TextStyle(
-                            fontSize: AppText.subtitle, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(s.t('requests_sub'),
-                    style: const TextStyle(fontSize: AppText.small, color: AppColors.muted)),
-                const SizedBox(height: 6),
-                for (final r in list) _RequestTile(request: r),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _RequestTile extends StatefulWidget {
-  final LinkRequest request;
-  const _RequestTile({required this.request});
-
-  @override
-  State<_RequestTile> createState() => _RequestTileState();
-}
-
-class _RequestTileState extends State<_RequestTile> {
-  bool busy = false;
-
-  Future<void> _run(Future<void> Function() action, String doneKey) async {
-    final s = S.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => busy = true);
-    try {
-      await action();
-      messenger.showSnackBar(SnackBar(
-          content: Text(s.t(doneKey).replaceAll('{name}', widget.request.patientName))));
-    } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(s.t('auth_err_generic'))));
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> _reject() async {
-    final s = S.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        title: Text(s.t('request_reject_title')),
-        content: Text(
-            s.t('request_reject_body').replaceAll('{name}', widget.request.patientName)),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(d).pop(false), child: Text(s.t('cancel'))),
-          TextButton(
-            onPressed: () => Navigator.of(d).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            child: Text(s.t('reject')),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) _run(() => LinkService.deleteRequest(widget.request), 'request_rejected');
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    final r = widget.request;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          PatientAvatar(patientId: r.patientId, name: r.patientName, hero: false),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(r.patientName,
-                    style: const TextStyle(fontSize: AppText.body, fontWeight: FontWeight.w600)),
-                Text(formatDate(r.createdAt, s.isArabic),
-                    style: const TextStyle(fontSize: AppText.caption, color: AppColors.muted)),
-              ],
-            ),
-          ),
-          if (busy)
-            const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary))
-          else ...[
-            TextButton(
-              onPressed: _reject,
-              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-              child: Text(s.t('reject')),
-            ),
-            const SizedBox(width: 4),
-            FilledButton(
-              onPressed: () => _run(
-                  () => LinkService.acceptRequest(r, doctorName: AppState.instance.userName),
-                  'request_accepted'),
-              style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primary, minimumSize: const Size(0, 40)),
-              child: Text(s.t('accept')),
-            ),
-          ],
-        ],
       ),
     );
   }

@@ -118,6 +118,18 @@ service cloud.firestore {
         allow create, update, delete: if signedIn() && ownsProfile(pid);
       }
 
+      // HbA1c and blood pressure: same rule as the blood sugar log
+      match /measurements/{measurementId} {
+        allow read: if signedIn() && (ownsProfile(pid)
+                    || (isActiveDoctor(pid) && shares(pid, 'shareGlucose')));
+        allow create, update, delete: if signedIn() && ownsProfile(pid);
+      }
+      // Medicines: every doctor following the file sees them, to prescribe safely
+      match /medicines/{medicineId} {
+        allow read: if signedIn() && (ownsProfile(pid) || isActiveDoctor(pid));
+        allow create, update, delete: if signedIn() && ownsProfile(pid);
+      }
+
       // Care team notes: shared by all the patient's doctors, hidden from the patient
       match /teamNotes/{noteId} {
         allow read: if signedIn() && (isActiveDoctor(pid)

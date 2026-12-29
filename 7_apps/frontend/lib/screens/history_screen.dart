@@ -36,7 +36,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
         return TabPage(
       title: s.t('scan_history'),
-      icon: Icons.manage_history_rounded,
+      icon: Icons.visibility_rounded,
       children: [
           Wrap(
                 spacing: 8,
@@ -58,7 +58,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               if (list.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 48),
-                  child: Text(s.t('no_scans'),
+                  child: Text(s.t('patient_no_scans'),
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: AppColors.muted)),
                 ),
@@ -81,6 +81,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     ),
                   ),
               ],
+              const SizedBox(height: 20),
+              const _YearlyReminder(),
       ],
     );
       },
@@ -115,6 +117,42 @@ class _FilterChip extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// People with diabetes need an eye exam every year.
+class _YearlyReminder extends StatelessWidget {
+  const _YearlyReminder();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: AppColors.primarySoft,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.calendar_month_outlined, color: AppColors.primary, size: 22),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(s.t('next_checkup'),
+                    style: const TextStyle(fontSize: AppText.body, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 3),
+                Text(s.t('next_checkup_sub'),
+                    style: const TextStyle(fontSize: AppText.body, color: Color(0xFF3C5361))),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

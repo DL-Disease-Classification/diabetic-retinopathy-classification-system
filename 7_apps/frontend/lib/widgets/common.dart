@@ -106,6 +106,22 @@ DecorationImage? _photo(String? path) {
   return img == null ? null : DecorationImage(image: img, fit: BoxFit.cover);
 }
 
+/// Colored square with an icon, at the start of a card's title.
+class SectionIcon extends StatelessWidget {
+  final IconData icon;
+  final SectionStyle style;
+  const SectionIcon(this.icon, this.style, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 42,
+        height: 42,
+        decoration:
+            BoxDecoration(color: style.soft, borderRadius: BorderRadius.circular(13)),
+        child: Icon(icon, size: 24, color: style.ink),
+      );
+}
+
 /// Five-segment severity scale (0 → 4).
 class SeverityBar extends StatelessWidget {
   final int grade;
@@ -126,7 +142,7 @@ class SeverityBar extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  height: showNumbers && current ? 12 : (showNumbers ? 8 : 6),
+                  height: current ? 12 : 8,
                   decoration: BoxDecoration(
                     color: active ? Severity.of(i).bar : AppColors.track,
                     borderRadius: BorderRadius.circular(4),
@@ -183,10 +199,9 @@ class ScanTile extends StatelessWidget {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return Material(
       color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.border),
-      ),
+      elevation: AppTheme.elevation,
+      shadowColor: AppTheme.shadow,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
         onTap: onTap,
@@ -535,17 +550,30 @@ class HeaderBand extends StatelessWidget {
       value: SystemUiOverlayStyle.light,
       child: Container(
         width: double.infinity,
-        padding: EdgeInsets.fromLTRB(20, top + 14, 20, 22 + overlap),
+        clipBehavior: Clip.antiAlias,
         decoration: const BoxDecoration(
           color: AppColors.primary,
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
         ),
-        child: DefaultTextStyle.merge(
-          style: const TextStyle(color: Colors.white),
-          child: IconTheme.merge(
-            data: const IconThemeData(color: Colors.white),
-            child: child,
-          ),
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            PositionedDirectional(
+              end: -46,
+              top: top - 56,
+              child: CustomPaint(size: const Size.square(220), painter: _RetinaLinesPainter()),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(20, top + 14, 20, 22 + overlap),
+              child: DefaultTextStyle.merge(
+                style: const TextStyle(color: Colors.white),
+                child: IconTheme.merge(
+                  data: const IconThemeData(color: Colors.white),
+                  child: child,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -580,19 +608,41 @@ class HeaderGreeting extends StatelessWidget {
 /// Layout for the patient's main tabs (History, Learn, Profile):
 /// colored header with an icon and the title, then the content.
 class TabPage extends StatelessWidget {
+  static const double _overlap = 46;
+
   final String title;
   final IconData icon;
   final List<Widget> children;
-  const TabPage({super.key, required this.title, required this.icon, required this.children});
+
+  /// The first card sits half over the header.
+  final bool overlap;
+  const TabPage(
+      {super.key,
+      required this.title,
+      required this.icon,
+      required this.children,
+      this.overlap = false});
 
   @override
   Widget build(BuildContext context) {
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
     return SafeArea(
       top: false, // the colored header runs under the status bar
       child: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: EdgeInsets.only(bottom: overlap ? 0 : 24),
         children: [
+          // One column, so the part over the header can be tapped too
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
           HeaderBand(
+            overlap: overlap ? _overlap : 0,
             child: Row(
               children: [
                 Container(
@@ -615,16 +665,49 @@ class TabPage extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 18),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
-            ),
+          if (overlap)
+            Transform.translate(offset: const Offset(0, -_overlap), child: content)
+          else ...[
+            const SizedBox(height: 18),
+            content,
+          ],
+            ],
           ),
         ],
       ),
     );
   }
+}
+
+/// Thin lines of a retina (rim, optic disc, vessels) in the header's corner.
+class _RetinaLinesPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 220);
+    final p = Paint()
+      ..color = const Color(0x33FFFFFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawCircle(const Offset(110, 110), 106, p);
+    canvas.drawCircle(const Offset(110, 110), 74, p);
+    canvas.drawCircle(const Offset(82, 110), 15, p);
+    final vessels = Path()
+      ..moveTo(82, 95)
+      ..cubicTo(86, 66, 110, 48, 146, 46)
+      ..moveTo(82, 125)
+      ..cubicTo(86, 154, 110, 172, 146, 174)
+      ..moveTo(97, 74)
+      ..cubicTo(104, 60, 106, 48, 104, 36)
+      ..moveTo(97, 146)
+      ..cubicTo(104, 160, 106, 172, 104, 184)
+      ..moveTo(118, 55)
+      ..cubicTo(130, 62, 140, 66, 156, 66)
+      ..moveTo(118, 165)
+      ..cubicTo(130, 158, 140, 154, 156, 154);
+    canvas.drawPath(vessels, p);
+  }
+
+  @override
+  bool shouldRepaint(_RetinaLinesPainter old) => false;
 }

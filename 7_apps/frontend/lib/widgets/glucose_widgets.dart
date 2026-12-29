@@ -28,6 +28,37 @@ class GlucoseStatusChip extends StatelessWidget {
       );
 }
 
+/// Low, normal, high, very high: the reading's part is taller and stronger.
+/// The chip next to the number says the same in words.
+class _RangeBar extends StatelessWidget {
+  final GlucoseStatus status;
+  const _RangeBar({required this.status});
+
+  @override
+  Widget build(BuildContext context) => Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (final st in const [
+            GlucoseStatus.low,
+            GlucoseStatus.normal,
+            GlucoseStatus.high,
+            GlucoseStatus.veryHigh,
+          ])
+            Expanded(
+              flex: st == GlucoseStatus.normal ? 3 : 2,
+              child: Container(
+                height: st == status ? 16 : 9,
+                margin: const EdgeInsetsDirectional.only(end: 4),
+                decoration: BoxDecoration(
+                  color: st == status ? st.dot : st.dot.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+            ),
+        ],
+      );
+}
+
 /// Line chart of readings over time, with the target band shaded green.
 /// Time always runs left → right (also in Arabic), like most medical charts.
 class GlucoseChart extends StatelessWidget {
@@ -338,12 +369,11 @@ class GlucoseSummaryCard extends StatelessWidget {
     final s = S.of(context);
     return Material(
       color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: AppColors.border),
-      ),
+      elevation: AppTheme.elevation,
+      shadowColor: AppTheme.shadow,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(22),
         onTap: onOpen,
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -360,8 +390,8 @@ class GlucoseSummaryCard extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.water_drop_outlined, color: AppColors.primary),
-                      const SizedBox(width: 8),
+                      const SectionIcon(Icons.water_drop_outlined, SectionStyle.sugar),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Text(s.t('g_title'),
                             style: const TextStyle(
@@ -383,43 +413,40 @@ class GlucoseSummaryCard extends StatelessWidget {
                     const SizedBox(height: 48)
                   else if (last == null)
                     Text(s.t('g_empty'), style: const TextStyle(color: AppColors.muted))
-                  else
+                  else ...[
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text('${last.value}',
                             textDirection: TextDirection.ltr,
                             style: TextStyle(
-                                fontSize: 34,
-                                fontWeight: FontWeight.w700,
+                                fontSize: 42,
+                                height: 1.1,
+                                fontWeight: FontWeight.w800,
                                 color: last.status.ink)),
-                        const SizedBox(width: 6),
-                        const Padding(
-                          padding: EdgeInsets.only(bottom: 6),
-                          child: Text('mg/dL',
-                              style: TextStyle(fontSize: AppText.small, color: AppColors.muted)),
-                        ),
+                        const SizedBox(width: 8),
+                        const Text('mg/dL',
+                            style: TextStyle(fontSize: AppText.small, color: AppColors.muted)),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              GlucoseStatusChip(status: last.status),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${s.t('g_ctx_${last.context.name}')} · ${formatTime(context, last.at)}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                    fontSize: AppText.small, color: AppColors.muted),
-                              ),
-                            ],
+                          child: Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: GlucoseStatusChip(status: last.status),
                           ),
                         ),
                       ],
                     ),
+                    const SizedBox(height: 12),
+                    _RangeBar(status: last.status),
+                    const SizedBox(height: 10),
+                    Text(
+                      '${s.t('g_ctx_${last.context.name}')} · ${formatTime(context, last.at)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: AppText.small, color: AppColors.muted),
+                    ),
+                  ],
                   if (avg != null) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 2),
                     Text(s.t('g_avg7').replaceAll('{v}', '$avg'),
                         style: const TextStyle(fontSize: AppText.small, color: AppColors.muted)),
                   ],

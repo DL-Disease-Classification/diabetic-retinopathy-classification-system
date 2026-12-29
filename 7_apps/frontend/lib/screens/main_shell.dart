@@ -7,9 +7,10 @@ import '../widgets/app_frame.dart';
 import 'history_screen.dart';
 import 'home_screen.dart';
 import 'learn_screen.dart';
+import 'my_health_screen.dart';
 import 'profile_screen.dart';
 
-/// Holds the bottom navigation bar and the 4 main tabs.
+/// Holds the bottom navigation bar and the 5 main tabs.
 /// (Eye scans are done by the doctor, so the patient has no Scan button.)
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -19,7 +20,8 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
-  // The open tab lives in AppState (0 home, 1 history, 2 learn, 3 profile),
+  // The open tab lives in AppState (0 home, 1 health, 2 history,
+  // 3 learn, 4 profile),
   // so the side menu on wide screens can switch it too.
   final state = AppState.instance;
 
@@ -32,7 +34,8 @@ class _MainShellState extends State<MainShell> {
     final s = S.of(context);
     final tab = state.patientTab;
     final pages = [
-      HomeScreen(onSeeAll: () => state.setPatientTab(1)),
+      HomeScreen(onSeeAll: () => state.setPatientTab(2)),
+      const MyHealthScreen(),
       const HistoryScreen(),
       const LearnScreen(),
       const ProfileScreen(),
@@ -43,7 +46,7 @@ class _MainShellState extends State<MainShell> {
     return Scaffold(
       body: IndexedStack(index: tab, children: pages),
       // Rounded white bar with a soft shadow. The selected tab gets a
-      // tinted "pill" behind its icon and a bold label.
+      // colored "pill" behind its icon and a bold label.
       bottomNavigationBar: sideNav ? null : Container(
         decoration: const BoxDecoration(
           color: Colors.white,
@@ -67,7 +70,7 @@ class _MainShellState extends State<MainShell> {
               iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
                     size: 26,
                     color: states.contains(WidgetState.selected)
-                        ? AppColors.primary
+                        ? Colors.white
                         : AppColors.muted,
                   )),
             ),
@@ -76,7 +79,7 @@ class _MainShellState extends State<MainShell> {
               backgroundColor: Colors.white,
               surfaceTintColor: Colors.transparent,
               elevation: 0,
-              indicatorColor: AppColors.primarySoft,
+              indicatorColor: AppColors.primary,
               labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
               selectedIndex: tab,
               onDestinationSelected: state.setPatientTab,
@@ -87,8 +90,13 @@ class _MainShellState extends State<MainShell> {
                   label: s.t('nav_home'),
                 ),
                 NavigationDestination(
-                  icon: const Icon(Icons.history_rounded),
-                  selectedIcon: const Icon(Icons.manage_history_rounded),
+                  icon: const Icon(Icons.monitor_heart_outlined),
+                  selectedIcon: const Icon(Icons.monitor_heart),
+                  label: s.t('nav_health'),
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.visibility_outlined),
+                  selectedIcon: const Icon(Icons.visibility_rounded),
                   label: s.t('nav_history'),
                 ),
                 NavigationDestination(

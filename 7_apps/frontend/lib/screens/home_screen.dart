@@ -8,16 +8,20 @@ import '../services/link_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/appointment_widgets.dart';
 import '../widgets/common.dart';
-import '../widgets/glucose_widgets.dart';
-import 'glucose_screen.dart';
+import '../widgets/medicine_widgets.dart';
 import 'messages_screen.dart';
 import 'profile_screen.dart' show AddDoctorDialog;
 import 'protect_account_screen.dart';
 import 'result_screen.dart';
 
+/// "What do I need today?": appointment, today's medicines, a new message
+/// and the latest eye result. Everything else has its own tab.
 class HomeScreen extends StatelessWidget {
   final VoidCallback onSeeAll;
   const HomeScreen({super.key, required this.onSeeAll});
+
+  /// How far the first card sits over the header.
+  static const double _overlap = 36;
 
   @override
   Widget build(BuildContext context) {
@@ -31,9 +35,14 @@ class HomeScreen extends StatelessWidget {
         return SafeArea(
           top: false, // the colored header runs under the status bar
           child: ListView(
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: EdgeInsets.zero,
             children: [
+              // One column, so the part over the header can be tapped too
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
               HeaderBand(
+                overlap: _overlap,
                 child: Row(
                   children: [
                     Expanded(child: HeaderGreeting(title: state.userName)),
@@ -46,8 +55,9 @@ class HomeScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
-              Padding(
+              Transform.translate(
+                offset: const Offset(0, -_overlap),
+                child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -96,6 +106,15 @@ class HomeScreen extends StatelessWidget {
               NextAppointmentCard(list: state.appointments),
               const SizedBox(height: 20),
 
+              // Only while there's no doctor yet, or a request is waiting
+              const _MyDoctorCard(),
+
+              // Today's medicines, to tick off
+              if (AuthService.currentUser != null) ...[
+                TodayMedicinesCard(patientId: AuthService.currentUser!.uid),
+                const SizedBox(height: 20),
+              ],
+
               // Newest unread message from the doctor
               if (state.unreadMessages > 0) ...[
                 Text(s.t('new_message'),
@@ -119,111 +138,37 @@ class HomeScreen extends StatelessWidget {
                 const SizedBox(height: 20),
               ],
 
-              // Blood sugar: latest reading + quick add
-              if (AuthService.currentUser != null) ...[
-                GlucoseSummaryCard(
-                  patientId: AuthService.currentUser!.uid,
-                  onOpen: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) =>
-                          GlucoseScreen(patientId: AuthService.currentUser!.uid))),
-                  onAdd: () => showAddGlucose(context, AuthService.currentUser!.uid),
-                ),
-                const SizedBox(height: 20),
-              ],
-
-              // Who follows my file + a clear way to add a doctor
-              const _MyDoctorCard(),
-              const SizedBox(height: 20),
-
-              // Scans are done by the doctor
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: AppTheme.card(radius: 20),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: AppColors.primarySoft,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Icon(Icons.visibility_outlined, color: AppColors.primary),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Text(s.t('scans_by_doctor'),
-                          style: const TextStyle(fontSize: AppText.body, height: 1.45)),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Latest result
-              if (latest != null) ...[
-                _LatestCard(scan: latest),
-                const SizedBox(height: 20),
-              ],
-
-              // Reminder
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                decoration: BoxDecoration(
-                  color: AppColors.primarySoft,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.calendar_month_outlined, color: AppColors.primary, size: 22),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(s.t('next_checkup'),
-                              style: const TextStyle(fontSize: AppText.body, fontWeight: FontWeight.w600)),
-                          const SizedBox(height: 3),
-                          Text(s.t('next_checkup_sub'),
-                              style: const TextStyle(fontSize: AppText.body, color: Color(0xFF3C5361))),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Recent scans
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(s.t('recent_scans'),
-                        style: const TextStyle(fontSize: AppText.subtitle, fontWeight: FontWeight.w700)),
-                  ),
-                  TextButton(onPressed: onSeeAll, child: Text(s.t('see_all'))),
-                ],
-              ),
-              const SizedBox(height: 4),
-              if (state.scans.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 24),
-                  child: Text(s.t('no_scans'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppColors.muted)),
-                )
+              // The eye result, or how to get one
+              if (latest != null)
+                _LatestCard(scan: latest, onSeeAll: state.scans.length > 1 ? onSeeAll : null)
               else
-                ...state.scans.take(3).map((scan) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: ScanTile(
-                        scan: scan,
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                            builder: (_) => ResultScreen(result: scan))),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: AppTheme.card(),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: AppColors.primarySoft,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(Icons.visibility_outlined, color: AppColors.primary),
                       ),
-                    )),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Text(s.t('scans_by_doctor'),
+                            style: const TextStyle(fontSize: AppText.body, height: 1.45)),
+                      ),
+                    ],
+                  ),
+                ),
                   ],
                 ),
+                ),
+              ),
+                ],
               ),
             ],
           ),
@@ -242,7 +187,8 @@ void _openMessages(BuildContext context) {
 
 class _LatestCard extends StatelessWidget {
   final ScanResult scan;
-  const _LatestCard({required this.scan});
+  final VoidCallback? onSeeAll; // null = this is the only scan
+  const _LatestCard({required this.scan, this.onSeeAll});
 
   @override
   Widget build(BuildContext context) {
@@ -256,13 +202,13 @@ class _LatestCard extends StatelessWidget {
         children: [
           Row(
             children: [
+              const SectionIcon(Icons.visibility_outlined, SectionStyle.eye),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(s.t('latest_result'),
                     style: const TextStyle(
-                        fontSize: AppText.body, fontWeight: FontWeight.w600, color: AppColors.muted)),
+                        fontSize: AppText.subtitle, fontWeight: FontWeight.w700)),
               ),
-              Text(formatDate(scan.date, s.isArabic),
-                  style: const TextStyle(fontSize: AppText.small, color: AppColors.muted)),
             ],
           ),
           const SizedBox(height: 14),
@@ -285,8 +231,8 @@ class _LatestCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       '${s.t(scan.eye == Eye.left ? 'left_eye' : 'right_eye')} · '
-                      '${s.t('confidence')} ${(scan.confidence * 100).round()}%',
-                      style: const TextStyle(fontSize: AppText.body, color: AppColors.muted),
+                      '${formatDate(scan.date, s.isArabic)}',
+                      style: const TextStyle(fontSize: AppText.small, color: AppColors.muted),
                     ),
                   ],
                 ),
@@ -295,21 +241,24 @@ class _LatestCard extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           SeverityBar(grade: scan.grade),
-          const SizedBox(height: 6),
-          TextButton(
-            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+          const SizedBox(height: 14),
+          ElevatedButton(
             onPressed: () => Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) => ResultScreen(result: scan))),
             child: Text(s.t('view_report')),
           ),
+          if (onSeeAll != null)
+            Center(
+              child: TextButton(onPressed: onSeeAll, child: Text(s.t('all_scans'))),
+            ),
         ],
       ),
     );
   }
 }
 
-/// "My doctor" on Home: who follows the file, requests waiting, and a big
-/// button to add a doctor. Stands out while the patient has no doctor yet.
+/// "My doctor" on Home: a big button to add a doctor while there is none, and
+/// requests still waiting. Hidden otherwise: the doctors are on the Profile tab.
 class _MyDoctorCard extends StatefulWidget {
   const _MyDoctorCard();
 
@@ -331,7 +280,10 @@ class _MyDoctorCardState extends State<_MyDoctorCard> {
         builder: (context, rSnap) {
           final list = dSnap.data ?? const <DoctorLink>[];
           final waiting = rSnap.data ?? const <LinkRequest>[];
-          final none = dSnap.hasData && list.isEmpty;
+          if (!dSnap.hasData || (list.isNotEmpty && waiting.isEmpty)) {
+            return const SizedBox.shrink();
+          }
+          final none = list.isEmpty;
 
           final String line;
           if (list.isNotEmpty) {
@@ -345,6 +297,7 @@ class _MyDoctorCardState extends State<_MyDoctorCard> {
           }
 
           return Container(
+            margin: const EdgeInsets.only(bottom: 20),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: none ? AppColors.primarySoft : Colors.white,

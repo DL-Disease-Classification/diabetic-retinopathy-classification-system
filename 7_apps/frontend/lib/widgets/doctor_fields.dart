@@ -42,7 +42,7 @@ class SpecialtyPicker extends StatelessWidget {
   const SpecialtyPicker({super.key, required this.controller, this.label});
 
   @override
-  Widget build(BuildContext context) => _ChoicePicker(
+  Widget build(BuildContext context) => ChoicePicker(
         controller: controller,
         label: label,
         choices: specialtyChoices,
@@ -60,7 +60,7 @@ class WorkplaceField extends StatelessWidget {
   const WorkplaceField({super.key, required this.controller, this.label});
 
   @override
-  Widget build(BuildContext context) => _ChoicePicker(
+  Widget build(BuildContext context) => ChoicePicker(
         controller: controller,
         label: label,
         choices: workplaceChoices,
@@ -74,7 +74,7 @@ class WorkplaceField extends StatelessWidget {
 /// A dropdown whose last choice, "Other", opens a text field. Typing isn't
 /// possible any other way. Reads and writes [controller], so the screens
 /// using it only look at the text.
-class _ChoicePicker extends StatefulWidget {
+class ChoicePicker extends StatefulWidget {
   final TextEditingController controller;
   final String? label;
   final List<(String, String)> choices;
@@ -82,7 +82,8 @@ class _ChoicePicker extends StatefulWidget {
   final String hintKey;
   final String otherKey;
   final String typeKey;
-  const _ChoicePicker({
+  const ChoicePicker({
+    super.key,
     required this.controller,
     required this.label,
     required this.choices,
@@ -93,10 +94,10 @@ class _ChoicePicker extends StatefulWidget {
   });
 
   @override
-  State<_ChoicePicker> createState() => _ChoicePickerState();
+  State<ChoicePicker> createState() => _ChoicePickerState();
 }
 
-class _ChoicePickerState extends State<_ChoicePicker> {
+class _ChoicePickerState extends State<ChoicePicker> {
   static const _other = '__other__';
   String? selected; // a listed choice (Arabic text as the id), _other, or null
 

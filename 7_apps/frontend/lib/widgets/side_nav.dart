@@ -13,6 +13,7 @@ import '../services/auth_service.dart';
 import '../services/link_service.dart';
 import '../theme/app_theme.dart';
 import 'account_widgets.dart';
+import 'link_requests.dart';
 
 // The side menu and info panel sit outside the page stack (next to it), so
 // they open pages and dialogs through the app's navigator key. There is no
@@ -33,7 +34,10 @@ void _goHome([VoidCallback? then]) {
 
 class SideNav extends StatelessWidget {
   final String? role;
-  const SideNav({super.key, required this.role});
+
+  /// Link requests in the menu, for when there's no info panel to hold them.
+  final bool showRequests;
+  const SideNav({super.key, required this.role, this.showRequests = false});
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +48,8 @@ class SideNav extends StatelessWidget {
     if (role == 'patient') {
       final tabs = [
         (Icons.home_outlined, Icons.home_rounded, 'nav_home'),
-        (Icons.history_rounded, Icons.manage_history_rounded, 'nav_history'),
+        (Icons.monitor_heart_outlined, Icons.monitor_heart, 'nav_health'),
+        (Icons.visibility_outlined, Icons.visibility_rounded, 'nav_history'),
         (Icons.menu_book_outlined, Icons.menu_book_rounded, 'nav_learn'),
       ];
       for (final (i, t) in tabs.indexed) {
@@ -80,8 +85,8 @@ class SideNav extends StatelessWidget {
         icon: Icons.person_outline_rounded,
         selectedIcon: Icons.person_rounded,
         label: s.t('nav_profile'),
-        selected: state.patientTab == 3,
-        onTap: () => _goHome(() => state.setPatientTab(3)),
+        selected: state.patientTab == 4,
+        onTap: () => _goHome(() => state.setPatientTab(4)),
       ));
     } else if (role == 'doctor') {
       items.add(_NavItem(
@@ -91,6 +96,7 @@ class SideNav extends StatelessWidget {
         selected: true,
         onTap: () => _goHome(),
       ));
+      if (showRequests) items.add(const _RequestsNavItem());
       items.add(_NavItem(
         icon: Icons.person_outline_rounded,
         selectedIcon: Icons.person_rounded,
@@ -169,6 +175,34 @@ class SideNav extends StatelessWidget {
   }
 }
 
+/// "Link requests" in the doctor's menu, with how many are waiting.
+class _RequestsNavItem extends StatefulWidget {
+  const _RequestsNavItem();
+
+  @override
+  State<_RequestsNavItem> createState() => _RequestsNavItemState();
+}
+
+class _RequestsNavItemState extends State<_RequestsNavItem> {
+  final stream = LinkService.incomingRequests();
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<LinkRequest>>(
+      stream: stream,
+      builder: (context, snap) => _NavItem(
+        icon: Icons.person_add_alt_1_outlined,
+        label: S.of(context).t('side_requests'),
+        badge: snap.data?.length ?? 0,
+        onTap: () {
+          final ctx = _navContext;
+          if (ctx != null) showLinkRequests(ctx);
+        },
+      ),
+    );
+  }
+}
+
 /// One menu row. Grows a tinted background on hover, slides its icon a
 /// little, and shows a bar on the inner edge when selected.
 class _NavItem extends StatefulWidget {
@@ -211,7 +245,7 @@ class _NavItemState extends State<_NavItem> {
     final bg = sel
         ? AppColors.primarySoft
         : hover
-            ? const Color(0xFFD6E2E9)
+            ? const Color(0xFFC8D8DF)
             : Colors.transparent;
 
     return Padding(
@@ -534,24 +568,8 @@ class _RequestsPanelState extends State<_RequestsPanel> {
           tint: list.isEmpty ? null : const Color(0xFFFFF7EA),
           child: list.isEmpty
               ? _MutedText(s.t('side_no_requests'))
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final r in list.take(4))
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: Text('• ${r.patientName}',
-                            style: const TextStyle(fontSize: AppText.body)),
-                      ),
-                    if (list.length > 4) _MutedText('+${list.length - 4}'),
-                    const SizedBox(height: 8),
-                    FilledButton(
-                      onPressed: () => _goHome(),
-                      style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-                      child: Text(s.t('side_review_requests')),
-                    ),
-                  ],
-                ),
+              // Accept or reject right here
+              : LinkRequestsList(list: list),
         );
       },
     );

@@ -169,10 +169,9 @@ class TileCard extends StatelessWidget {
     return Material(
       color: Colors.white,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.border),
-      ),
+      elevation: AppTheme.elevation,
+      shadowColor: AppTheme.shadow,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: Column(children: items),
     );
   }
