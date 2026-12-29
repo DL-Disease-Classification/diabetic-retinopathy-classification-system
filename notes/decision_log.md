@@ -20,6 +20,32 @@ We write every important project decision here, **newest at the top**: what we d
 
 ---
 
+## D-025: Photos that are too poor to grade: a quality network with three levels
+- **Date:** 2026-12-29
+- **Status:** ✅ Accepted (the method and its limits follow rules fixed before the run; two of the checks failed)
+- **Decided by:** Malak (model service)
+- **Context:**
+  - The service should ask for a new photo when a photo is too poor to grade.
+  - **First version** (`7_apps/01_photo_quality_limits.ipynb`): two limits, on brightness and sharpness. We dropped it. It refused 1.77% of the photos that ENS-03 correctly calls referable (our limit was 1%), found only 20 of the 106 validation photos that EyeQ calls Reject, and its sharpness measure misses blurred photos with camera noise.
+  - **Second version** (`7_apps/02_photo_quality_network.ipynb`): three small networks trained on the EyeQ labels and on very poor copies of our photos, compared with simple measures under the same limits. The network finds 81 of the 106 Reject photos and the simple measures 42 (difference 36.8 points, 95% interval 25.7 to 47.7).
+  - ENS-03 can't be trusted on very poor photos: it calls 12% to 99% of the very poor copies of healthy eyes "Moderate or worse".
+- **Decision:** the service uses the network, with three levels:
+  1. **Very poor:** refused at once, without a grade.
+  2. **Poor:** graded. The answer is given if the grade is Moderate or worse, because a poor photo can still show the disease. If it is No DR or Mild, the app asks for a new photo, because a poor photo can't show that the eye is healthy.
+  3. **Good enough:** the answer is given.
+
+  If a new photo is refused too, the app tells the patient to see an eye doctor.
+- **Failed checks:** 11 of the 1,016 photos that ENS-03 correctly calls referable are refused at once (1.08%, our limit was 1%), and 14 of the 601 DDR photos (2.33%, our limit was 1%). We keep the limits: changing them now would fit them to photos we have already looked at, and a refused patient is asked for a new photo, never told that the eye is healthy.
+- **Alternatives considered:**
+  - The simple measures: faster, but they find about half as many Reject photos.
+  - Refuse every poor photo at once: simpler, but it loses correct referrals.
+  - Always answer, with a warning: ENS-03 gives wrong answers on very poor photos.
+- **Consequences:**
+  - In validation, 111 of the 2,864 photos (3.9%) are refused: 15 at once and 96 after grading.
+  - The quality labels come from EyePACS only, and the very poor photos are copies we made. We have not tested real phone photos.
+  - When a poor photo is graded Moderate or worse, the answer does not say that the photo is poor.
+- **Evidence / links:** `7_apps/02_photo_quality_network.ipynb`, `7_apps/01_photo_quality_limits.ipynb`; `7_apps/backend/photo_quality.py`; D-019, D-024.
+
 ## D-024: The final model is ENS-03
 - **Date:** 2026-12-17
 - **Status:** ✅ Accepted (before the test set or Messidor-2 was used)
@@ -38,6 +64,7 @@ We write every important project decision here, **newest at the top**: what we d
   - The validation QWK of ENS-03 is a bit optimistic, since it is the best of 21 candidates; the test set gives the unbiased score.
 - **Test results (2026-12-18):** on the test set, ENS-03 reaches QWK 0.872 (95% interval 0.856 to 0.886), in line with validation; on Messidor-2, QWK 0.767 (0.732 to 0.798), with referable DR sensitivity 0.832 and specificity 0.911 (`5_evaluation/01_test_final_model.ipynb`).
 - **Grad-CAM checks (2026-12-20):** the heatmap of ENS-03 (the average of its 8 members' Grad-CAM maps) keeps a median 93% of its heat inside the retina, and hiding its top 10% lowers the referable probability by 0.215 more than hiding the same region turned around (95% interval 0.187 to 0.247). The model randomisation check failed (median Spearman 0.55, limit 0.5). On a 2-core CPU, ENS-03 takes about 12 seconds per photo with its heatmap (`6_explainability/01_grad_cam.ipynb`).
+- **Time in the model service (2026-12-24):** on our laptop (Intel Core i3-1005G1, 2 cores), ENS-03 takes a median of 11.9 seconds per photo with its heatmap (11.4 to 12.8), and EXP-003 with TTA 2.7 seconds (`7_apps/backend/time_models.py`: 10 made-up photos, networks of the same size with random weights). We had decided before measuring to run ENS-03 if its median was at most 30 seconds, so the model service runs ENS-03.
 - **Evidence / links:** D-021, D-023; `4_modeling/05_final_combination.ipynb`; `4_modeling/experiments.md`.
 
 ## D-023: The final model is chosen by validation QWK; D-021 still tells which changes are real
