@@ -8,6 +8,8 @@
 
 ## Layout
 ```
+01_photo_quality_limits.ipynb    first version of the photo quality check: two simple limits (not used)
+02_photo_quality_network.ipynb   the photo quality check of the service: a small network, compared with simple measures
 api_contract.md   what the apps send to the model service and what comes back
 backend/          the model service: the real one, and a mock with made-up answers (see backend/README.md)
 ```

@@ -65,16 +65,20 @@ def prepare_photo(photo):
     return buffer.getvalue(), info["fov_found"]
 
 
-def grade_photo(members, jpeg, heatmap=True):
-    """ENS-03's answer for a prepared photo: its five grade probabilities, and the heatmap for the
-    most probable grade as an array of 512 x 512 values from 0 to 1 (``None`` if not asked for)."""
-    inputs = {size: T.to_tensor(T.load_masked(io.BytesIO(jpeg), size))[None]
-              for size in {m["size"] for m in members}}
+def _inputs(members, jpeg):
+    return {size: T.to_tensor(T.load_masked(io.BytesIO(jpeg), size))[None] for size in {m["size"] for m in members}}
+
+
+def grade_photo(members, jpeg):
+    """ENS-03's five grade probabilities for a prepared photo."""
+    inputs = _inputs(members, jpeg)
     probs = np.mean([T.predict(m["model"], [(inputs[m["size"]], None)], CPU, head=m["head"], tta=True)
                      for m in members], axis=0)[0].astype(np.float64)
-    probs = probs / probs.sum()
-    if not heatmap:
-        return probs, None
-    grade = int(probs.argmax())
+    return probs / probs.sum()
+
+
+def explain_grade(members, jpeg, grade):
+    """ENS-03's heatmap for ``grade`` on a prepared photo: 512 x 512 values from 0 to 1."""
+    inputs = _inputs(members, jpeg)
     maps = [X.grad_cam(m["model"], inputs[m["size"]], [grade], head=m["head"]) for m in members]
-    return probs, X.combine(maps)[0]
+    return X.combine(maps)[0]

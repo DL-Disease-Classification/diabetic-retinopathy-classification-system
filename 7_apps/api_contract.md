@@ -1,6 +1,6 @@
 # Model service API: the /predict contract (v0.3)
 
-**Version 0.3** · 24 December 2026 · Status: under review by the team (Malak Battatt, Mayar Battat, Hassan Sheikh Qasim)
+**Version 0.3** · 29 December 2026 · Status: under review by the team (Malak Battatt, Mayar Battat, Hassan Sheikh Qasim)
 
 ## Why this contract
 
@@ -19,7 +19,7 @@ The service has two endpoints. It runs on a computer of the team and is reached 
 | `/predict` | POST | Takes one retina photo and returns the grade, the confidence per grade, and an explanation heatmap |
 | `/health` | GET | Says whether the service is up and which model version it runs |
 
-`GET /health` always returns status `200`, for example: `{"status": "ok", "model_version": "ens-03-1.0"}`. `status` is:
+`GET /health` always returns status `200`, for example: `{"status": "ok", "model_version": "ens-03-1.1"}`. `status` is:
 
 - `ok`: the service is ready
 - `loading`: the service has just started and is still loading the model
@@ -49,9 +49,9 @@ A usable photo returns status `200` with this JSON:
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `request_id` | text | A unique ID for this answer, for bug reports |
-| `model_version` | text | Which model answered, e.g. `ens-03-1.0`. It starts with `mock` when the answer is made up |
+| `model_version` | text | Which model answered, e.g. `ens-03-1.1`. It starts with `mock` when the answer is made up |
 | `image_usable` | true / false | Whether the photo is good enough to grade |
-| `quality_reason` | text or `null` | Why a photo is not usable: `too_blurry`, `too_dark` or `not_a_retina`. `null` when it is usable |
+| `quality_reason` | text or `null` | Why a photo is not usable: `too_blurry`, `too_dark`, `poor_quality` (poor for another reason, such as shadows) or `not_a_retina`. `null` when it is usable |
 | `grade` | 0–4 or `null` | 0 No DR, 1 Mild, 2 Moderate, 3 Severe, 4 Proliferative. `null` when the photo is not usable |
 | `grade_name` | text or `null` | The grade in words, in English |
 | `probabilities` | 5 numbers or `null` | The model's confidence for each grade 0–4, adding up to 1 |
@@ -65,7 +65,7 @@ Example, usable photo:
 ```json
 {
   "request_id": "3f9c2a71",
-  "model_version": "ens-03-1.0",
+  "model_version": "ens-03-1.1",
   "image_usable": true,
   "quality_reason": null,
   "grade": 2,
@@ -83,7 +83,7 @@ Example, photo too blurry to grade (still status `200`, so the app can ask for a
 ```json
 {
   "request_id": "8b1d44e0",
-  "model_version": "ens-03-1.0",
+  "model_version": "ens-03-1.1",
   "image_usable": false,
   "quality_reason": "too_blurry",
   "grade": null,
@@ -120,7 +120,7 @@ A proposal for the result screen, built only from the fields above:
 2. **A clear next step** when `referable` is `true`: "See an eye doctor".
 3. **The confidence for all five grades**, from `probabilities`, as a small bar chart with the chosen grade highlighted.
 4. **The heatmap** (`heatmap_png`) laid over the analysed photo (`image_png`), with an **opacity slider** from 0% (photo only) to 100% (full heatmap), and a short note: "Highlighted areas influenced the result".
-5. **A retake message** when `image_usable` is `false`, using `quality_reason` ("The photo is too blurry: please take it again").
+5. **A retake message** when `image_usable` is `false`, using `quality_reason` ("The photo is too blurry: please take it again"), and "If the new photo is refused too, see an eye doctor".
 6. **A notice on every result:** "This is a screening aid, not a diagnosis."
 7. **For doctors:** a notes field, the doctor's own final grade (confirming or correcting the model), and the patient's earlier results for comparison (see the next section).
 
@@ -161,7 +161,7 @@ The model service grades one photo and keeps nothing. The **history lives in the
 - [x] **History:** the apps keep past results on each patient's profile (previous section).
 - [x] **Doctors' notes:** a notes field and the doctor's final grade, kept with each examination.
 
-## Changes in v0.3 (24 December 2026)
+## Changes in v0.3 (29 December 2026)
 
 Every field an app already uses keeps its name and meaning.
 
@@ -169,5 +169,7 @@ Every field an app already uses keeps its name and meaning.
 - **New errors:** `model_unavailable`, when the model could not be loaded, and `bad_request`, for requests that can't be read. Every error now has the shape described above, and browser apps can also read the unexpected ones (`internal_error`).
 - **Phone photos:** JPEG files with a second picture inside, which some phones save, are accepted, and turned photos are turned upright.
 - **Waiting time:** the app stops waiting after **2 minutes** instead of 5. One photo takes about 12 seconds on our laptop (`backend/README.md`), and photos are graded one at a time, so 2 minutes covers about 10 photos sent together.
-- **`quality_reason`** is one of three fixed values.
+- **`quality_reason`** is one of four fixed values; `poor_quality` is new.
+- **Poor photos (D-025):** a very poor photo is refused at once. A poor photo is graded first and refused only if the grade is No DR or Mild, because a poor photo can still show the disease, but it can't show that the eye is healthy.
+- **A second refusal:** the app tells the patient to see an eye doctor.
 - **Heatmap:** described as areas that influenced the result, not as what drove the decision, because one of our checks of the heatmaps failed (`6_explainability/README.md`).
