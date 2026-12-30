@@ -1,7 +1,6 @@
 # Experiment log
 
-Log **every** training run here, including failed ones, right after it finishes.
-If it isn't in this table, it didn't happen. 🙂
+We log **every** training run here, including failed ones, right after it finishes.
 
 ## Rules
 - **Give each run an ID** (`EXP-001`, `EXP-002`, …). Use the same ID in the notebook filename or the saved-model name.

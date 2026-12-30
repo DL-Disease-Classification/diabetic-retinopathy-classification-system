@@ -1,6 +1,6 @@
 # Model service API: the /predict contract (v0.3)
 
-**Version 0.3** · 29 December 2026 · Status: under review by the team (Malak Battatt, Mayar Battat, Hassan Sheikh Qasim)
+**Version 0.3** · 29 December 2026 · Status: under review by the team (Malak Battatt, Mayar Battat, Hassan Sheikh Qasem)
 
 ## Why this contract
 
@@ -120,23 +120,18 @@ A proposal for the result screen, built only from the fields above:
 2. **A clear next step** when `referable` is `true`: "See an eye doctor".
 3. **The confidence for all five grades**, from `probabilities`, as a small bar chart with the chosen grade highlighted.
 4. **The heatmap** (`heatmap_png`) laid over the analysed photo (`image_png`), with an **opacity slider** from 0% (photo only) to 100% (full heatmap), and a short note: "Highlighted areas influenced the result".
-5. **A retake message** when `image_usable` is `false`, using `quality_reason` ("The photo is too blurry: please take it again"), and "If the new photo is refused too, see an eye doctor".
+5. **A retake message** when `image_usable` is `false`, using `quality_reason` ("The photo is too blurry: please take it again"), and "If the new photo is refused too, refer the patient for an eye examination".
 6. **A notice on every result:** "This is a screening aid, not a diagnosis."
 7. **For doctors:** a notes field, the doctor's own final grade (confirming or correcting the model), and the patient's earlier results for comparison (see the next section).
 
 Translations of grade names and messages (Arabic / English) live in the apps, not in the service.
 
-## The mock service and the plan
+## The mock service
 
 The mock follows this contract exactly, so the apps can be built without the model.
 
 - **What it returns:** a plausible answer for every photo: a grade, probabilities that add up to 1, `referable` computed from the grade, and a sample heatmap. Some answers come back with `image_usable: false`, so the retake screen can be tested too.
 - **How it is built:** a small FastAPI service in Python. The real service (`backend/service.py`) has the same endpoints, and the mock stays available for app development.
-- **Order of work:**
-  1. The team agrees on this contract (v0.1 → v1.0).
-  2. The mock runs on the computer where the app is developed.
-  3. The apps are built against the mock.
-  4. The real model replaces the mock; the apps are tested again, unchanged.
 
 ## On the apps' side: patient history and notes
 
@@ -171,5 +166,5 @@ Every field an app already uses keeps its name and meaning.
 - **Waiting time:** the app stops waiting after **2 minutes** instead of 5. One photo takes about 12 seconds on our laptop (`backend/README.md`), and photos are graded one at a time, so 2 minutes covers about 10 photos sent together.
 - **`quality_reason`** is one of four fixed values; `poor_quality` is new.
 - **Poor photos (D-025):** a very poor photo is refused at once. A poor photo is graded first and refused only if the grade is No DR or Mild, because a poor photo can still show the disease, but it can't show that the eye is healthy.
-- **A second refusal:** the app tells the patient to see an eye doctor.
+- **A second refusal:** the app tells the doctor to refer the patient for an eye examination.
 - **Heatmap:** described as areas that influenced the result, not as what drove the decision, because one of our checks of the heatmaps failed (`6_explainability/README.md`).

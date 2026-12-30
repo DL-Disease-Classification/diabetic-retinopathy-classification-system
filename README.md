@@ -1,149 +1,149 @@
+<div align="center">
+
 # Diabetic Retinopathy Grading with Explainable AI
 
-> Graduation project — Palestine Technical University - Kadoorie, Information Technology and Artificial Intelligence department, 2026-2027
->
-> Team: Malak Battatt (lead), Mayar Battat, Hassan Sheikh Qasim · Supervisor: Dr. Samer Sweileh
+**A model, a service and a web and mobile app that grade diabetic retinopathy from a photo of the retina, and show which areas of the photo influenced the result.**
 
-## Overview
+![Python](https://img.shields.io/badge/Python-257de0?style=flat-square&logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-257de0?style=flat-square&logo=pytorch&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-257de0?style=flat-square&logo=fastapi&logoColor=white)
+![Flutter](https://img.shields.io/badge/Flutter-257de0?style=flat-square&logo=flutter&logoColor=white)
+![Firebase](https://img.shields.io/badge/Firebase-257de0?style=flat-square&logo=firebase&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-666666?style=flat-square)](LICENSE)
 
-Diabetic retinopathy (DR) is a complication of diabetes that damages the retina and is a leading cause of preventable blindness. Screening means a specialist examines photos of the back of the eye (fundus photos) and grades the disease. There aren't enough specialists to do this for everyone.
+[How it works](#how-it-works) · [Results](#results) · [Repository](#repository) · [Getting started](#getting-started)
 
-This project builds a model that **grades DR severity from a fundus photo** on the 5-level international (ICDR) scale:
+</div>
 
-| Grade | Name |
+<div align="center">
+
+| 🟢 | 🟡 | 🟠 | 🔴 | 🟣 |
+|:---:|:---:|:---:|:---:|:---:|
+| **0 · No DR** | **1 · Mild** | **2 · Moderate** | **3 · Severe** | **4 · Proliferative** |
+| No visible signs | A few tiny red dots | Small bleeds and deposits | Bleeds across the retina | Fragile new vessels |
+| | | *Needs an eye doctor* | *Needs an eye doctor* | *Needs an eye doctor* |
+
+<sub>The five grades of diabetic retinopathy, with typical signs of each</sub>
+
+</div>
+
+## About the project
+
+Diabetic retinopathy (DR) is a complication of diabetes that damages the retina, and a leading cause of preventable blindness. Early treatment can save sight, but early DR usually has no symptoms, so eyes have to be checked regularly. There are not enough specialists to check everyone.
+
+Our system helps doctors by suggesting one of the five grades and pointing out the eyes that need attention. We call these eyes *referable* (grade 2 or higher).
+
+<table>
+  <tr><td><b>Team</b></td><td>Malak Battatt (lead), Mayar Battat, Hassan Sheikh Qasem</td></tr>
+  <tr><td><b>Supervisor</b></td><td>Dr. Samer Sweileh</td></tr>
+  <tr><td><b>University</b></td><td>Palestine Technical University – Kadoorie, Faculty of Information Technology and Artificial Intelligence</td></tr>
+  <tr><td><b>Graduation project</b></td><td>2026–2027</td></tr>
+</table>
+
+> [!IMPORTANT]
+> This is a student research project. It is **not a medical device** and must not be used for diagnosis or treatment.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["Retina photo"] --> B["Prepare<br/>crop and resize"]
+    B --> C{"Good enough<br/>to grade?"}
+    C -- "No" --> D["Ask for a<br/>new photo"]
+    C -- "Yes" --> E["Grade<br/>8 networks"]
+    E --> F["Explain<br/>heatmap"]
+    F --> G["Result<br/>in the app"]
+    classDef step fill:#257de0,stroke:#257de0,color:#ffffff
+    classDef ends fill:#eef5fd,stroke:#257de0,color:#191919
+    classDef stop fill:#f47230,stroke:#f47230,color:#191919
+    class B,E,F step
+    class A,C,G ends
+    class D stop
+```
+
+| Part | What it does |
 |---|---|
-| 0 | No DR |
-| 1 | Mild non-proliferative DR |
-| 2 | Moderate non-proliferative DR |
-| 3 | Severe non-proliferative DR |
-| 4 | Proliferative DR |
-
-The model also **explains its prediction**: it highlights the regions of the image that drove the decision. Everything is delivered through a **web app and a mobile app** for doctors and patients.
-
-## Project status
-
-| Stage | Folder | Status |
-|---|---|---|
-| Domain study | `0_domain_study/` | 🟡 |
-| Dataset selection | `1_datasets/` | 🟡 |
-| Data exploration & audit | `2_data_exploration/` | ✅ |
-| Data preparation | `3_data_preparation/` | ✅ |
-| Modeling | `4_modeling/` | ✅ final model chosen (ENS-03) |
-| Evaluation | `5_evaluation/` | 🟡 test set and Messidor-2 done; error analysis next |
-| Explainability | `6_explainability/` | 🟡 Grad-CAM heatmaps and checks done; error analysis next |
-| Web and mobile apps | `7_apps/` | 🟡 API contract, a mock service and the real model service (ENS-03, with a photo quality check) done; apps in progress |
-| Final report & presentation | `8_final_presentation/` | ⬜ |
-
-⬜ not started · 🟡 in progress · ✅ done
-
-## Key findings so far
-
-### Data
-
-- The Kaggle dataset we started from has **heavy train/test leakage**. Augmented copies of the same photo appear in train, validation and test: 46.5% of test files are versions of a training photo, rising to 95% for the Severe grade.
-- Behind its 45,327 files are only **24,916 distinct photos** (Severe: 1,267). After cleaning (one trustworthy file per photo, blank files and duplicate photos removed), the base dataset has **19,941** photos. Every label was verified against the original datasets' official label files (100% agreement).
-- **Some photos are stored several times under different names**, sometimes with different grades. Exact copies and near copies confirmed by eye were grouped: groups with conflicting grades were dropped, and one photo was kept from each of the others.
-- So we **rebuilt the split ourselves**, by patient: 70% training, 15% validation and 15% test (14,216 / 2,864 / 2,861 photos), with both eyes of a patient always on the same side (D-017). All Messidor and IDRiD photos were left out, so we can use **Messidor-2 as an independent external test** (D-005, D-008). See [`1_datasets/README.md`](1_datasets/README.md) and [`notes/decision_log.md`](notes/decision_log.md).
-
-### Model
-
-- The final model is **ENS-03** (D-024): the average of 8 EfficientNet models, each looking at every photo in 8 flipped and turned versions (test-time augmentation). Its validation QWK is **0.855**, against 0.836 for our baseline (EXP-002), a clear gain (+0.019, 95% interval +0.009 to +0.029).
-- No single change to the baseline (larger photos, a larger network, class weights, weight averaging, predicting the grade as a number…) gave a clear gain on its own. Combining models and test-time augmentation did.
-- Two weak points show up in every run: **Mild** is the hardest grade (ENS-03 finds 22% of Mild eyes), and **EyePACS** photos are the hardest source (QWK 0.80, against 0.91 to 0.92 for APTOS and DDR).
-- Every run, with what it changed and what we learned, is in [`4_modeling/experiments.md`](4_modeling/experiments.md).
-
-### Testing
-
-- On our **test set**, ENS-03 reaches a QWK of **0.872** (95% interval 0.856 to 0.886), in line with validation. Choosing the model on validation did not make our results look better than they are.
-- On **Messidor-2**, from other hospitals and graded by a panel of retina specialists, the QWK is **0.767** (0.732 to 0.798). It is lower, as expected, but referable DR is still found well: sensitivity 0.832, specificity 0.911, AUC 0.956.
-- The dangerous mistake is rare: Severe or Proliferative eyes called No DR or Mild are 7 of 458 on the test set and 1 of 110 on Messidor-2.
-
-### Explanations
-
-- ENS-03's Grad-CAM heatmaps keep 93% of their heat on the retina (median), and hiding the highlighted region lowers the referable probability about 10 times more than hiding the same area elsewhere ([`6_explainability/01_grad_cam.ipynb`](6_explainability/01_grad_cam.ipynb)).
-- One sanity check failed: when the models' last layers are reset to random weights, the heatmaps change less than we required (median correlation 0.55, limit 0.5). So we present the heatmaps as areas that influenced the result, not as exact lesions.
+| **Quality check** | Small networks recognise photos that are too poor to grade |
+| **Grading model** (ENS-03) | Averages 8 EfficientNet networks, and each one looks at the photo in 8 flipped and turned versions |
+| **Heatmap** (Grad-CAM) | Shows the areas that influenced the result, but does not mark exact lesions |
+| **App** (Flutter, Firebase) | In Arabic and English. Doctors see the grade and the heatmap, and can correct the grade and add notes. Patients follow their results, blood sugar, medicines and appointments |
 
 ## Results
 
-**Validation** (2,864 photos). We used these scores to compare the runs and to choose the final model, so they are slightly optimistic.
+We tested the final model once on two sets of photos that were not used for training or for choosing the model. Messidor-2 comes from other hospitals, and its grades were given by a panel of retina specialists.
 
-| Model | QWK | Accuracy | Severe recall | Referable-DR AUC |
-|---|---|---|---|---|
-| EXP-002 (baseline: EfficientNet-B0, 384 px) | 0.836 | 75.1% | 0.475 | 0.949 |
-| **ENS-03 (final model)** | **0.855** | **76.8%** | **0.525** | **0.961** |
+| Test set | Photos | QWK (95% interval) | Accuracy | Sensitivity | Specificity | AUC |
+|---|---|---|---|---|---|---|
+| Our test set | 2,861 | **0.872** (0.856–0.886) | 78.5% | 87.8% | 93.6% | 0.968 |
+| Messidor-2 | 1,744 | **0.767** (0.732–0.798) | 73.7% | 83.2% | 91.1% | 0.956 |
 
-![QWK change of each candidate compared with the baseline, with 95% intervals](4_modeling/figures/fig01_qwk_change_vs_exp002.png)
+*QWK (quadratic weighted kappa) measures the agreement with the doctors' grades: 1 is perfect, and large mistakes count more than small ones. Sensitivity, specificity and AUC are for finding referable eyes.*
 
-**Test.** We tested the final model once, on our untouched test set and on Messidor-2 ([`5_evaluation/01_test_final_model.ipynb`](5_evaluation/01_test_final_model.ipynb)).
+![Main scores with 95% intervals, and recall by grade, on validation, our test set and Messidor-2](5_evaluation/figures/fig01_validation_test_messidor2.png)
 
-| Test set | Photos | QWK (95% interval) | Accuracy | Severe recall | Referable-DR sensitivity | Referable-DR specificity | Referable-DR AUC |
-|---|---|---|---|---|---|---|---|
-| Internal test (our clean split) | 2,861 | **0.872** (0.856 to 0.886) | 78.5% | 0.540 | 0.878 | 0.936 | 0.968 |
-| External test (Messidor-2) | 1,744 | **0.767** (0.732 to 0.798) | 73.7% | 0.387 | 0.832 | 0.911 | 0.956 |
+### What we learned
 
-![Main scores with 95% intervals and recall by grade, on validation, the test set and Messidor-2](5_evaluation/figures/fig01_validation_test_messidor2.png)
+- **The data needed careful cleaning.** The public dataset we started from has 45,327 files but only 24,916 different photos, and 46.5% of its test files are versions of a training photo. We cleaned it to 19,941 photos and made our own split by patient.
+- **Combining models helped most.** No single change to our baseline model gave a clear gain. Averaging several models did.
+- **Dangerous mistakes are rare.** Severe or Proliferative eyes were graded No DR or Mild in 7 of 458 cases on our test set, and in 1 of 110 on Messidor-2.
 
-## Repository structure
+### Limitations
 
-```
-0_domain_study/        DR background, grading scale, literature review
-1_datasets/            dataset cards and download instructions (no images)
-2_data_exploration/    auditing the raw data
-3_data_preparation/    cleaning, de-duplication, leak-free split, prepared photos
-4_modeling/            training notebooks, experiment log and report figures
-5_evaluation/          metrics, external testing, error analysis
-6_explainability/      Grad-CAM and other explanation methods
-7_apps/                API contract and the model service (the Flutter app is developed separately for now)
-8_final_presentation/  report, slides, figures
-src/                   shared Python code used by the notebooks
-collaboration/         roles, team norms, meeting notes
-notes/                 decision log and working notes
-```
+- Mild DR is hard to recognise: the model finds only 28% of the Mild eyes in our test set.
+- The scores are lower on photos from EyePACS, one of the three source datasets (QWK 0.830, against 0.913 and 0.941 for the other two).
+- One of our four checks of the heatmaps failed, and two of our checks of the photo quality networks. The details are in [`6_explainability/`](6_explainability/README.md) and [`7_apps/02_photo_quality_network.ipynb`](7_apps/02_photo_quality_network.ipynb).
+- The system has not been tested on real phone photos or in a clinic.
+
+## Repository
+
+| Folder | Contents |
+|---|---|
+| [`1_datasets/`](1_datasets/README.md) | The datasets we use, their terms and citations (no images) |
+| [`2_data_exploration/`](2_data_exploration/README.md) | What is in the data: sources, labels, duplicates and leakage |
+| [`3_data_preparation/`](3_data_preparation/README.md) | Our split, and preparing the photos |
+| [`4_modeling/`](4_modeling/README.md) | Training notebooks, comparison of the runs, and the [experiment log](4_modeling/experiments.md) |
+| [`5_evaluation/`](5_evaluation/README.md) | The final tests |
+| [`6_explainability/`](6_explainability/README.md) | Grad-CAM heatmaps, and checks of how far they can be trusted |
+| [`7_apps/`](7_apps/README.md) | The app, the model service and the [API contract](7_apps/api_contract.md) between them |
+| [`src/`](src/README.md) | Python code shared by the notebooks and the service |
+| [`notes/`](notes/decision_log.md) | Every important decision, with its reasons |
 
 ## Getting started
 
-The notebooks run in **Google Colab** (in the browser, or in **VS Code with the official Colab extension**: Select Kernel → Colab). The training notebooks in `4_modeling/` also run as **Kaggle** notebooks. In VS Code, Colab Secrets may not work: the notebooks then ask for the Kaggle token in a password box.
+### Notebooks
 
-1. Open a notebook from this repo in Colab: **File → Open notebook → GitHub**. The first time, when Colab asks to authorise GitHub, **grant access to the `DL-Disease-Classification` organisation**, or the repo won't appear.
-2. Get a Kaggle API token (kaggle.com → Settings → API → *Generate New Token*). Add it to Colab **Secrets** (🔑 icon) as `KAGGLE_API_TOKEN` with notebook access on.
-3. Run the notebook's first cell, which clones this repo so the shared code in `src/` can be imported:
+They run in Google Colab, in the browser or in VS Code with the Colab extension. Open a notebook from this repository, add a Kaggle API token to the Colab Secrets as `KAGGLE_API_TOKEN`, and run the cells in order.
 
-```python
-# First cell of every notebook: get the repo's shared code (src/) into Colab
-REPO = "diabetic-retinopathy-classification-system"
-!git clone -q https://github.com/DL-Disease-Classification/{REPO}.git
-import sys; sys.path.append(f"/content/{REPO}")
+### Model service
+
+This starts the mock service, which gives made-up answers and needs no access to our files (Windows PowerShell, from the main folder):
+
+```powershell
+pip install -r 7_apps/backend/requirements.txt
+uvicorn app:app --app-dir 7_apps/backend
 ```
 
-If the repo is **private**, create a read-only GitHub token (GitHub → Settings → Developer settings → *Fine-grained tokens*, access to this repo only, permission *Contents: Read*). Add it to Colab Secrets as `GITHUB_TOKEN`, and clone with:
+For the real service, see [`7_apps/backend/README.md`](7_apps/backend/README.md).
 
-```python
-from google.colab import userdata
-token = userdata.get("GITHUB_TOKEN")
-!git clone -q https://x-access-token:{token}@github.com/DL-Disease-Classification/{REPO}.git
+### App
+
+The app needs Flutter, and one of the two services has to be running:
+
+```powershell
+cd 7_apps/frontend
+flutter pub get
+flutter run -d chrome
 ```
 
-4. Run the notebooks in folder order. Each notebook downloads the data it needs. Download instructions are in [`1_datasets/README.md`](1_datasets/README.md).
+> [!NOTE]
+> **What is not in this repository:** the prepared photos and the trained networks are stored privately on Kaggle, because of their size and the terms of the original datasets. The training, evaluation and explainability notebooks and the real service need access from the team.
 
-The prepared photos (made by `3_data_preparation/02_prepare_images.ipynb`) are kept as a **private Kaggle dataset**, and the trained models as a **private Kaggle model** (D-018, D-022). The notebooks in `4_modeling/` read them from there. They are private because the original datasets' licences don't let us share the photos, so running these notebooks needs access from the team.
+## Contributing
 
-Images and model weights are **not stored in this repo**. They're too large, and the datasets have their own licences.
+How we work together is described in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-## Team workflow
+## Datasets and license
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md). In short:
-- Real tasks get a GitHub Issue, and the branch is named after it (`12-duplicate-threshold`).
-- Small changes (typos, docs tidy-ups) skip the issue and use a descriptive branch name.
-- Everything merges through a pull request reviewed by another team member.
+The project uses EyePACS, APTOS 2019, DDR and Messidor-2. Their terms and citations are in [`1_datasets/README.md`](1_datasets/README.md). Messidor-2 was kindly provided by the Messidor program partners (see https://www.adcis.net/en/third-party/messidor/).
 
-## Disclaimer
-
-This is a student research project. It is **not a medical device** and must not be used for diagnosis or treatment decisions.
-
-## Acknowledgements
-
-The original datasets, citations and licence terms are listed in [`1_datasets/README.md`](1_datasets/README.md).
-
-## License
-
-See [`LICENSE`](LICENSE). It covers our code only, not the datasets.
+Our code is available under the [MIT License](LICENSE). The license does not cover the datasets.

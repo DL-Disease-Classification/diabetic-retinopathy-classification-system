@@ -18,8 +18,6 @@ import src.duplicates as dup
 
 To use code from a branch that isn't merged yet, add `-b <branch-name>` to the `git clone` line.
 
-If the repo is private, see *Getting started* in the [main README](../README.md) for cloning with a token.
-
 ## Modules
 
 | Module | What it does |

@@ -34,7 +34,7 @@ We write every important project decision here, **newest at the top**: what we d
   2. **Poor:** graded. The answer is given if the grade is Moderate or worse, because a poor photo can still show the disease. If it is No DR or Mild, the app asks for a new photo, because a poor photo can't show that the eye is healthy.
   3. **Good enough:** the answer is given.
 
-  If a new photo is refused too, the app tells the patient to see an eye doctor.
+  If a new photo is refused too, the app tells the doctor to refer the patient for an eye examination.
 - **Failed checks:** 11 of the 1,016 photos that ENS-03 correctly calls referable are refused at once (1.08%, our limit was 1%), and 14 of the 601 DDR photos (2.33%, our limit was 1%). We keep the limits: changing them now would fit them to photos we have already looked at, and a refused patient is asked for a new photo, never told that the eye is healthy.
 - **Alternatives considered:**
   - The simple measures: faster, but they find about half as many Reject photos.
