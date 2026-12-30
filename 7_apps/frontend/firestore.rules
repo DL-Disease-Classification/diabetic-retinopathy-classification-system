@@ -115,7 +115,12 @@ service cloud.firestore {
       match /glucose/{readingId} {
         allow read: if signedIn() && (ownsProfile(pid)
                     || (isActiveDoctor(pid) && shares(pid, 'shareGlucose')));
-        allow create, update, delete: if signedIn() && ownsProfile(pid);
+        // Same limits as GlucoseRanges in the app
+        allow create, update: if signedIn() && ownsProfile(pid)
+                    && request.resource.data.value is number
+                    && request.resource.data.value >= 20
+                    && request.resource.data.value <= 600;
+        allow delete: if signedIn() && ownsProfile(pid);
       }
 
       // HbA1c and blood pressure: same rule as the blood sugar log
@@ -128,6 +133,20 @@ service cloud.firestore {
       match /medicines/{medicineId} {
         allow read: if signedIn() && (ownsProfile(pid) || isActiveDoctor(pid));
         allow create, update, delete: if signedIn() && ownsProfile(pid);
+      }
+
+      // Doses ticked each day: same readers as the medicines
+      match /doseDays/{day} {
+        allow read: if signedIn() && (ownsProfile(pid) || isActiveDoctor(pid));
+        allow create, update, delete: if signedIn() && ownsProfile(pid);
+      }
+
+      // Questions to ask at the next visit: only the patient sees them
+      match /questions/{questionId} {
+        allow read, delete: if signedIn() && pid == request.auth.uid;
+        allow create, update: if signedIn() && pid == request.auth.uid
+                    && request.resource.data.text is string
+                    && request.resource.data.text.size() <= 300;
       }
 
       // Care team notes: shared by all the patient's doctors, hidden from the patient

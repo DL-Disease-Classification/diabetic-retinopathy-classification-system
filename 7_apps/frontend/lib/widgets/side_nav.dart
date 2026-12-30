@@ -137,7 +137,7 @@ class SideNav extends StatelessWidget {
                   child: const Icon(Icons.remove_red_eye_outlined, color: Colors.white),
                 ),
                 const SizedBox(width: 10),
-                const Text('RetinaCare',
+                const Text('Retinara',
                     style: TextStyle(
                         fontSize: AppText.title, fontWeight: FontWeight.w800, color: AppColors.ink)),
               ],

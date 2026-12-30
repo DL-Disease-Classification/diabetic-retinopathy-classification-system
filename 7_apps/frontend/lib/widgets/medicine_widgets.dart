@@ -9,6 +9,7 @@ import '../services/health_service.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
 import 'doctor_fields.dart' show ChoicePicker;
+import 'dose_week.dart';
 import 'health_widgets.dart' show parseNumber;
 
 TimeOfDay _time(String t) {
@@ -39,6 +40,10 @@ String _plain(double v) =>
 
 /// "500 mg", kept left to right inside Arabic text.
 String _mg(double v) => '\u2066${_plain(v)} mg\u2069';
+
+/// "Metformin · 500 mg".
+String medicineLabel(Medicine m) =>
+    m.strength == null ? m.name : '${m.name} · ${_mg(m.strength!)}';
 
 /// "حبتان", "نصف حبة", "10 وحدات"... or '' when it isn't known.
 String medicineAmount(S s, Medicine m) {
@@ -328,6 +333,7 @@ class _PatientMedicinesCardState extends State<PatientMedicinesCard> {
                       padding: const EdgeInsets.only(top: 12),
                       child: MedicineText(medicine: m),
                     ),
+                  DoseWeek(patientId: widget.patientId, medicines: list, mine: widget.mine),
                 ],
               );
             },

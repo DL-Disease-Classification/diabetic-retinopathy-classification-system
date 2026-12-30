@@ -10,6 +10,7 @@ import '../widgets/appointment_widgets.dart';
 import '../widgets/common.dart';
 import '../widgets/health_widgets.dart';
 import '../widgets/medicine_widgets.dart';
+import '../widgets/visit_widgets.dart';
 import 'capture_screen.dart';
 import 'doctor_home_screen.dart';
 import '../widgets/glucose_widgets.dart';
@@ -181,19 +182,14 @@ class PatientDetailScreen extends StatelessWidget {
                   );
                 }
                 return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final (i, scan) in scans.indexed)
-                      FadeSlideIn(
-                        key: ValueKey(scan.id),
-                        index: i,
-                        child: Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: ScanTile(
-                          scan: scan,
-                          onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                              builder: (_) => ResultScreen(result: scan, patient: link))),
-                        ),
-                      )),
+                    GradeTrendCard(scans: scans),
+                    VisitHistory(
+                      scans: scans,
+                      onOpen: (scan) => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => ResultScreen(result: scan, patient: link))),
+                    ),
                   ],
                 );
               },

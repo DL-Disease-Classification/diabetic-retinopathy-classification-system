@@ -12,6 +12,7 @@ import '../widgets/medicine_widgets.dart';
 import 'messages_screen.dart';
 import 'profile_screen.dart' show AddDoctorDialog;
 import 'protect_account_screen.dart';
+import 'questions_screen.dart';
 import 'result_screen.dart';
 
 /// "What do I need today?": appointment, today's medicines, a new message
@@ -104,6 +105,12 @@ class HomeScreen extends StatelessWidget {
 
               // Next appointment, before anything else
               NextAppointmentCard(list: state.appointments),
+              // A visit is coming: time to write down what to ask
+              if (AuthService.currentUser != null &&
+                  state.appointments.any((a) => !a.cancelled)) ...[
+                const SizedBox(height: 12),
+                QuestionsTile(patientId: AuthService.currentUser!.uid),
+              ],
               const SizedBox(height: 20),
 
               // Only while there's no doctor yet, or a request is waiting

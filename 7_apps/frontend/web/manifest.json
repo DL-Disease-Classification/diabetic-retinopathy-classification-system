@@ -1,11 +1,11 @@
 {
-    "name": "retinacare",
-    "short_name": "retinacare",
+    "name": "Retinara",
+    "short_name": "Retinara",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Diabetes follow-up and eye screening.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

@@ -187,56 +187,6 @@ class SeverityChip extends StatelessWidget {
   }
 }
 
-/// One row in the scans list.
-class ScanTile extends StatelessWidget {
-  final ScanResult scan;
-  final VoidCallback? onTap;
-  const ScanTile({super.key, required this.scan, this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    return Material(
-      color: Colors.white,
-      elevation: AppTheme.elevation,
-      shadowColor: AppTheme.shadow,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              FundusAvatar(imagePath: scan.imagePath),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      s.t(scan.eye == Eye.left ? 'left_eye' : 'right_eye'),
-                      style: const TextStyle(fontSize: AppText.body, fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(formatDate(scan.date, s.isArabic),
-                        style: const TextStyle(fontSize: AppText.small, color: AppColors.muted)),
-                  ],
-                ),
-              ),
-              SeverityChip(grade: scan.grade),
-              const SizedBox(width: 6),
-              Icon(rtl ? Icons.chevron_left : Icons.chevron_right,
-                  size: 20, color: const Color(0xFF8A9AA6)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Simple drawing of a retina (used on the pages before signing in).
 class FundusIllustration extends StatelessWidget {
   final double size;
@@ -353,11 +303,6 @@ String formatDate(DateTime d, bool arabic) {
   ];
   final m = (arabic ? ar : en)[d.month - 1];
   return '${d.day} $m ${d.year}';
-}
-
-String monthYear(DateTime d, bool arabic) {
-  final parts = formatDate(d, arabic).split(' ');
-  return '${parts[1]} ${parts[2]}';
 }
 
 /// Strip showing which patient a doctor is working on, so a scan never
