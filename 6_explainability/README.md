@@ -1,6 +1,6 @@
 # 6 · Explainability
 
-**Goal:** show which image regions drive each prediction, and check that the explanations are trustworthy.
+**Goal:** show which areas of a photo influence each prediction, and check how far we can trust these explanations.
 
 ## Notebooks
 

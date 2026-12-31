@@ -1,13 +1,14 @@
-# Main libraries. Versions will be pinned before training starts (for reproducibility).
-# Colab already has most of these installed.
+# Libraries used by the notebooks and by src/. Google Colab already has most of them.
+# The model service has its own list: 7_apps/backend/requirements-service.txt
 kagglehub
 numpy
 pandas
 matplotlib
 scikit-learn
+scipy
 pillow
 opencv-python
 torch
 torchvision
-timm
-grad-cam
+tqdm
+requests

@@ -13,8 +13,8 @@ This folder documents the data we use: where it comes from, how to get it, and i
 | **What it is** | A re-packaging of five public DR datasets into one folder structure |
 | **Size** | 45,327 image files (jpg/png). Image sizes vary by source: EyePACS files are 600×600, DDR mostly 512×512, APTOS originals 358–2,848 px. 99.8% of base photos have a shorter side of at least 512 px, so the model input is at most 512 px (D-013, measured in `2_data_exploration/02_image_audit.ipynb`) |
 | **Labels** | 5 grades (0–4), given by the folder name |
-| **Licence** | TODO: check the Kaggle page. The original datasets' licences also apply (section 4) |
-| **How we use it** | Training and validation **only**, after cleaning and re-splitting (see `3_data_preparation/`) |
+| **Licence** | The Kaggle page says CC BY 4.0, and asks users to check the terms of each original dataset, which also apply (section 4) |
+| **How we use it** | Training, validation and our own test set, after cleaning it and making our own split (see `3_data_preparation/`) |
 
 ### How to download (Colab)
 
@@ -76,11 +76,11 @@ So the creator did **not** change any labels for these sources. (IDRiD is the ex
 
 ### Augmentation codes in filenames
 
-Measured on **all** ~14,100 copies that still have their original (notebook step 9). The acceptance envelope was **fixed before** looking at the results: brightness/contrast/saturation ×0.80–1.25, red/green ×0.90–1.10, zoom ×0.95–1.05.
+Measured on **all** ~14,100 copies that still have their original (notebook step 9). We decided **before** looking at the results which changes are small enough: brightness/contrast/saturation ×0.80–1.25, red/green ×0.90–1.10, zoom ×0.95–1.05.
 
-| Family | Codes | What it does (median [5th–95th percentile]) | Inside envelope | Use |
+| Family | Codes | What it does (median [5th–95th percentile]) | Within these limits | Use |
 |---|---|---|---|---|
-| **A: geometry only** | `FF`, `BF` | Random flips/rotation; colour unchanged (red/green 1.00 [1.00–1.01]) | 90% | ✅ Base dataset |
+| **A: only flipped** | `FF`, `BF` | Random flips/rotation; colour unchanged (red/green 1.00 [1.00–1.01]) | 90% | ✅ Base dataset |
 | **B: random hue shift** | `HB`, `HBF`, `HF`, `HFF`, `ALL` | Random flips + large random hue shift (red/green 0.99 [0.60–2.18]) | 22–26% | 🧪 Optional add-on, train only, tested in D-009 |
 | **C: darker + oversaturated** | `FS`, `SF` | Darker (0.83), saturation +47%, redder | 12–14% | ❌ Never |
 | **D: strong brightening** | `FA` | Brightness ×1.60 [1.41–2.53] | 0% | ❌ Never |
@@ -89,7 +89,7 @@ In every code: no crops or zoom (zoom 1.00), and no odd-angle rotations (alignme
 
 The grey, heavily processed look in some copies isn't caused by any code. Those copies were made **from the Gaussian-filtered (`GF`) APTOS images**: 100% of `GF` files look grey, versus 0.1% of plain files.
 
-*Limitation:* brightness ratios exaggerate changes in very dark photos, so some family A copies fall outside the envelope only on brightness.
+*Limitation:* brightness ratios exaggerate changes in very dark photos, so some family A copies are outside the limits only because of their brightness.
 
 ### ⚠️ Known issues (found in our audit, `2_data_exploration/`)
 
@@ -152,22 +152,24 @@ Source: `2_data_exploration/04_confirmed_near_duplicates.ipynb`, Step 6. This is
 | **Labels** | DR grades adjudicated by a panel of 3 retina specialists (Krause et al., 2018), on Kaggle as [`google-brain/messidor2-dr-grades`](https://www.kaggle.com/datasets/google-brain/messidor2-dr-grades) |
 | **Get the images** | Request from ADCIS: https://www.adcis.net/en/third-party/messidor2/ (free for academic use) |
 | **How we use it** | **Final external test only** (`5_evaluation/01_test_final_model.ipynb`). Every Messidor image is removed from the training pool first. Our copy of the images is kept as a private Kaggle dataset and never shared |
-| **Required acknowledgement** | "Kindly provided by the Messidor program partners (see https://www.adcis.net/en/third-party/messidor/)." |
+| **Required acknowledgement** | "Kindly provided by the Messidor program partners (see https://www.adcis.net/en/third-party/messidor/)." We also thank the LaTIM laboratory, which provides Messidor-2 |
 
-## 3. Optional second external test: IDRiD
+## 3. IDRiD
 
-TODO: fill in if we decide to use it. Again, all IDRiD images must be removed from the training pool first.
+We don't use IDRiD, neither for training nor for testing: in the Kaggle collection, 22 of its files appear under two different grades (D-008).
 
 ---
 
 ## 4. Original datasets: citations and licences
 
-TODO: add the full citation and verify the licence of each before the final report.
+We read these terms on the official pages in December 2026.
 
-| Dataset | Citation | Licence / terms |
+| Dataset | Terms | Citation |
 |---|---|---|
-| EyePACS (Kaggle 2015) | TODO | Kaggle competition rules (TODO: check) |
-| APTOS 2019 | TODO | Kaggle competition rules (TODO: check) |
-| DDR | Li et al., *Information Sciences*, 2019 | CC BY 4.0 |
-| IDRiD | Porwal et al., 2018 | TODO |
-| Messidor / Messidor-2 | Decencière et al., 2014; grades: Krause et al., *Ophthalmology*, 2018 | Academic use; acknowledgement required (above) |
+| EyePACS (Kaggle 2015) | [Competition rules](https://www.kaggle.com/competitions/diabetic-retinopathy-detection/rules): the data is for the competition and may not be shared outside Kaggle | Kaggle, California Healthcare Foundation and EyePACS: *Diabetic Retinopathy Detection*, 2015 |
+| APTOS 2019 | [Competition rules](https://www.kaggle.com/competitions/aptos2019-blindness-detection/rules): non-commercial use, academic research and education; the data may not be shared again | Asia Pacific Tele-Ophthalmology Society: *APTOS 2019 Blindness Detection*, Kaggle, 2019 |
+| DDR | [CC BY-NC-SA 4.0](https://github.com/nkicsl/DDR-dataset): non-commercial use, with credit and under the same licence | Li et al., *Diagnostic assessment of deep learning algorithms for diabetic retinopathy screening*, Information Sciences 501, 511–522, 2019, [doi:10.1016/j.ins.2019.06.011](https://doi.org/10.1016/j.ins.2019.06.011) |
+| IDRiD (not used) | [CC BY 4.0](https://www.mdpi.com/2306-5729/3/3/25) | Porwal et al., *Indian Diabetic Retinopathy Image Dataset (IDRiD): A Database for Diabetic Retinopathy Screening Research*, Data 3(3), 25, 2018, [doi:10.3390/data3030025](https://doi.org/10.3390/data3030025) |
+| Messidor-2 | [ADCIS](https://www.adcis.net/en/third-party/messidor2/): free for research and education; copying and sharing are not allowed; the acknowledgement of section 2 is required | Decencière et al., *Feedback on a publicly distributed image database: the Messidor database*, Image Analysis & Stereology 33(3), 231–234, 2014, [doi:10.5566/ias.1155](https://doi.org/10.5566/ias.1155). Abràmoff et al., *Automated analysis of retinal images for detection of referable diabetic retinopathy*, JAMA Ophthalmology 131(3), 351–357, 2013, [doi:10.1001/jamaophthalmol.2013.1743](https://doi.org/10.1001/jamaophthalmol.2013.1743) |
+| Messidor-2 grades | [CC0](https://www.kaggle.com/datasets/google-brain/messidor2-dr-grades) (public domain) | Krause et al., *Grader variability and the importance of reference standards for evaluating machine learning models for diabetic retinopathy*, Ophthalmology 125(8), 1264–1272, 2018, [doi:10.1016/j.ophtha.2018.01.034](https://doi.org/10.1016/j.ophtha.2018.01.034) |
+| EyeQ quality labels | [CC BY-NC-SA 4.0](https://github.com/HzFu/EyeQ) for the code; the page gives no separate licence for the labels | Fu et al., *Evaluation of Retinal Image Quality Assessment Networks in Different Color-spaces*, MICCAI 2019, [arXiv:1907.05345](https://arxiv.org/abs/1907.05345) |

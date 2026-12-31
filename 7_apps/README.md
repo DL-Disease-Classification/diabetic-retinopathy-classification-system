@@ -12,8 +12,9 @@
 02_photo_quality_network.ipynb   the photo quality check of the service: a small network, compared with simple measures
 api_contract.md   what the apps send to the model service and what comes back
 backend/          the model service: the real one, and a mock with made-up answers (see backend/README.md)
+frontend/         the web and mobile app
 ```
-The web app and the mobile app are **one Flutter project**, built for both. For now it is developed in a separate, private repository; we may add it here later. The app talks to the model service only through the contract.
+The web app and the mobile app are **one Flutter project**, built for both ([`frontend/`](frontend/)). The app talks to the model service only through the contract.
 
 The real model service runs our final model, ENS-03 (D-024). It downloads the trained networks from our private Kaggle model.
 Model weights are **never** committed here.
