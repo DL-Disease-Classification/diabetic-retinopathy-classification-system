@@ -249,15 +249,25 @@ class _AddGlucoseSheetState extends State<_AddGlucoseSheet> {
     setState(() => at = picked.isAfter(DateTime.now()) ? DateTime.now() : picked);
   }
 
-  void _save() {
-    // accept Arabic digits too
+  /// The typed number, null if it isn't one. Accepts Arabic digits too.
+  int? get _value {
     const arabic = '٠١٢٣٤٥٦٧٨٩';
-    final digits = valueCtrl.text
+    final text = valueCtrl.text
         .split('')
         .map((c) => arabic.contains(c) ? '${arabic.indexOf(c)}' : c)
         .join()
-        .replaceAll(RegExp(r'[^0-9]'), '');
-    final v = int.tryParse(digits);
+        .replaceAll(RegExp(r'\s'), '')
+        .replaceAll(RegExp('[,٫]'), '.');
+    final v = double.tryParse(text);
+    return v == null || !v.isFinite ? null : v.round();
+  }
+
+  /// Told while typing. The extra digit isn't cut off: 1000 would silently
+  /// become 100, a normal-looking reading that is wrong.
+  bool get _tooHigh => (_value ?? 0) > GlucoseRanges.maxValue;
+
+  void _save() {
+    final v = _value;
     if (v == null || v < GlucoseRanges.minValue || v > GlucoseRanges.maxValue) {
       setState(() => errorKey = 'g_invalid');
       return;
@@ -294,10 +304,14 @@ class _AddGlucoseSheetState extends State<_AddGlucoseSheet> {
                   child: TextField(
                     controller: valueCtrl,
                     autofocus: true,
+                    onChanged: (_) => setState(() => errorKey = null),
                     keyboardType: TextInputType.number,
                     textAlign: TextAlign.center,
                     textDirection: TextDirection.ltr,
-                    style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w700),
+                    style: TextStyle(
+                        fontSize: 40,
+                        fontWeight: FontWeight.w700,
+                        color: _tooHigh ? AppColors.danger : AppColors.ink),
                     decoration: const InputDecoration(hintText: '120'),
                   ),
                 ),
@@ -309,6 +323,15 @@ class _AddGlucoseSheetState extends State<_AddGlucoseSheet> {
                 ),
               ],
             ),
+            if (_tooHigh || errorKey != null) ...[
+              const SizedBox(height: 10),
+              Semantics(
+                liveRegion: true,
+                child: Text(s.t(_tooHigh ? 'g_too_high' : errorKey!),
+                    style: const TextStyle(
+                        fontSize: AppText.body, height: 1.45, color: AppColors.danger)),
+              ),
+            ],
             const SizedBox(height: 18),
 
             // When was it taken?
@@ -342,12 +365,8 @@ class _AddGlucoseSheetState extends State<_AddGlucoseSheet> {
               controller: noteCtrl,
               decoration: InputDecoration(hintText: s.t('g_note_hint')),
             ),
-            if (errorKey != null) ...[
-              const SizedBox(height: 10),
-              Text(s.t(errorKey!), style: const TextStyle(color: AppColors.danger)),
-            ],
             const SizedBox(height: 18),
-            ElevatedButton(onPressed: _save, child: Text(s.t('save'))),
+            ElevatedButton(onPressed: _tooHigh ? null : _save, child: Text(s.t('save'))),
           ],
         ),
       ),

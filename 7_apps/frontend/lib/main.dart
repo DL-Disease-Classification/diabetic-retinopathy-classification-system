@@ -25,7 +25,7 @@ class RetinaCareApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: state,
       builder: (context, _) => MaterialApp(
-        title: 'Rafeeq',
+        title: 'Retinara',
         navigatorKey: state.navigatorKey,
         debugShowCheckedModeBanner: false,
         locale: state.locale,

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../services/app_state.dart';
 import '../services/auth_service.dart';
+import '../services/reminders.dart';
 import '../theme/app_theme.dart';
 import 'admin_home_screen.dart';
 import 'doctor_home_screen.dart';
@@ -57,6 +58,7 @@ class AuthGate extends StatelessWidget {
                 workplace: (data?['workplace'] as String?) ?? '',
               );
             }
+            Reminders.start(user.uid);
             return const MainShell();
           },
         );

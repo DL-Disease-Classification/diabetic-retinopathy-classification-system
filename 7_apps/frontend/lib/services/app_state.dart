@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../models/scan_result.dart';
 import 'appointment_service.dart';
 import 'message_service.dart';
+import 'reminders.dart';
 import 'scan_service.dart';
 
 /// Holds the app language and the signed-in user's scans.
@@ -59,7 +60,10 @@ class AppState extends ChangeNotifier {
       messages = [];
       _appointments = [];
       patientTab = 0;
-      if (user == null) role = null;
+      if (user == null) {
+        role = null;
+        Reminders.stop();
+      }
       notifyListeners();
 
       if (user == null) return;

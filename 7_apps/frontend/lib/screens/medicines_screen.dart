@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import '../l10n/app_strings.dart';
 import '../models/medicine.dart';
 import '../services/health_service.dart';
+import '../services/reminders.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/medicine_widgets.dart';
+import '../widgets/reminders_card.dart';
 
 /// The patient's medicines: add, change, delete.
 class MedicinesScreen extends StatefulWidget {
@@ -32,7 +34,9 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
     final s = S.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final m = await showMedicineSheet(context, old);
-    if (m != null) _run(HealthService.saveMedicine(widget.patientId, m), s, messenger);
+    if (m == null) return;
+    _run(HealthService.saveMedicine(widget.patientId, m), s, messenger);
+    if (old == null) Reminders.askOnce();
   }
 
   Future<void> _delete(Medicine m) async {
@@ -91,6 +95,8 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
                 const SizedBox(height: 12),
                 Text(s.t('med_disclaimer'),
                     style: const TextStyle(height: 1.45, color: AppColors.muted)),
+                const SizedBox(height: 12),
+                const RemindersCard(),
                 const SizedBox(height: 16),
                 if (snap.hasError)
                   Text(s.t('auth_err_generic'), style: const TextStyle(color: AppColors.danger))

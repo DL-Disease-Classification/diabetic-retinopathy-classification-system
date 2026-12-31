@@ -57,7 +57,10 @@ class Medicine {
   final List<String> times; // "08:00", sorted
   final int? weekday; // null = every day, else DateTime.monday..sunday
 
-  /// Doses ticked off on [takenDay]. Older days aren't kept.
+  /// When it was added, null until the server has saved it.
+  final DateTime? createdAt;
+
+  /// Doses ticked off on [takenDay]. Older days are in doseDays.
   final String takenDay;
   final List<String> _taken;
 
@@ -70,6 +73,7 @@ class Medicine {
     this.strength,
     this.amount,
     this.weekday,
+    this.createdAt,
     this.takenDay = '',
     List<String> taken = const [],
   }) : _taken = taken;
@@ -104,6 +108,7 @@ class Medicine {
       amount: (d['amount'] as num?)?.toDouble(),
       times: [for (final t in (d['times'] as List?) ?? const []) '$t']..sort(),
       weekday: (d['weekday'] as num?)?.toInt(),
+      createdAt: (d['createdAt'] as Timestamp?)?.toDate(),
       takenDay: (d['takenDay'] as String?) ?? '',
       taken: [for (final t in (d['taken'] as List?) ?? const []) '$t'],
     );

@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
+import '../models/dose_stats.dart';
 import '../models/health_reading.dart';
 import '../models/medicine.dart';
 
@@ -11,6 +13,7 @@ import '../models/medicine.dart';
 ///   patients/{pid}/measurements/{id} = { kind, value, value2, at }
 ///   patients/{pid}/medicines/{id}    = { name, dose, form, strength, amount, times, weekday,
 ///                                        takenDay, taken, createdAt }
+///   patients/{pid}/doseDays/{day}    = { day, doses: { medicineId: [times] } }
 class HealthService {
   static final _db = FirebaseFirestore.instance;
 
@@ -62,13 +65,46 @@ class HealthService {
   static Future<void> deleteMedicine(String pid, String id) =>
       _col(pid, 'medicines').doc(id).delete();
 
-  /// Ticks one of today's doses, or unticks it.
-  static Future<void> setTaken(String pid, Medicine m, String time, bool taken) =>
-      _col(pid, 'medicines').doc(m.id).update({
-        'takenDay': Medicine.dayKey(DateTime.now()),
-        'taken': [
-          for (final t in m.takenToday) if (t != time) t,
-          if (taken) time,
-        ],
-      });
+  /// Ticks one of today's doses, or unticks it. The day is also kept in
+  /// doseDays, for the last 7 days shown under the medicines.
+  static Future<void> setTaken(String pid, Medicine m, String time, bool taken) async {
+    final day = Medicine.dayKey(DateTime.now());
+    final list = [
+      for (final t in m.takenToday) if (t != time) t,
+      if (taken) time,
+    ];
+    // On its own: today's tick is saved even if this one is refused
+    _col(pid, 'doseDays').doc(day).set({
+      'day': day,
+      'doses': {m.id: list},
+    }, SetOptions(merge: true)).catchError((Object e) {
+      debugPrint('Saving the dose day failed: $e');
+    });
+    await _col(pid, 'medicines').doc(m.id).update({'takenDay': day, 'taken': list});
+  }
+
+  /// The doses ticked in the last 7 days, and the first day anything was ever
+  /// ticked (null = never).
+  static Stream<(DoseLog, String?)> watchDoses(String pid) {
+    final now = DateTime.now();
+    final from = Medicine.dayKey(DateTime(now.year, now.month, now.day - 6));
+    String? first; // never changes once there is one
+    return _col(pid, 'doseDays')
+        .where('day', isGreaterThanOrEqualTo: from)
+        .snapshots()
+        .asyncMap((snap) async {
+      if (first == null) {
+        final oldest = await _col(pid, 'doseDays').orderBy('day').limit(1).get();
+        if (oldest.docs.isNotEmpty) first = oldest.docs.first.id;
+      }
+      final log = <String, Map<String, List<String>>>{
+        for (final d in snap.docs)
+          d.id: {
+            for (final e in ((d.data()['doses'] as Map?) ?? const {}).entries)
+              '${e.key}': [for (final t in (e.value as List?) ?? const []) '$t'],
+          },
+      };
+      return (log, first);
+    });
+  }
 }
